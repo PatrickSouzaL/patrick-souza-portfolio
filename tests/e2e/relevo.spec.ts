@@ -254,7 +254,8 @@ test.describe("celular", () => {
     await page.getByRole("button", { name: "Copiar" }).tap();
     // A luz parte quando a cópia termina, e cada foto esconde a aba. Sem esperar o aviso, a primeira foto chegaria antes dela.
     await expect(page.locator("#contato").getByText("Copiado")).toBeVisible();
-    await expect.poll(green, patience).toBeGreaterThan(1000);
+    // Com placa de vídeo o pulso dura um instante: as primeiras fotos vêm em sequência, e não de segundo em segundo.
+    await expect.poll(green, { timeout: patience.timeout }).toBeGreaterThan(1000);
     await expect.poll(green, patience).toBe(0);
   });
 });
