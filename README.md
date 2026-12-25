@@ -14,7 +14,7 @@ demonstração interativa, as certificações AWS, um laboratório de PowerShell
 ### O que há por dentro
 
 - **Relevo em WebGL2 puro.** No computador, cada pino da abertura é um teste automatizado do Trampo.app ou do LançaQi. São um shader e
-  uma malha, sem biblioteca 3D, e a cena dorme fora da tela ou com a aba oculta.
+  uma malha, sem biblioteca 3D, e a cena dorme fora da tela ou com a aba oculta. Sem placa de vídeo, fica uma imagem parada.
 - **Movimento sem biblioteca.** Uma curva, três durações e no máximo uma animação ambiente por tela. Com movimento reduzido, tudo para
   em um estado final legível.
 - **Dois idiomas, um molde.** Os textos moram em `content/`, com o mesmo tipo para as duas línguas: faltou uma tradução, o build não passa.
@@ -81,7 +81,8 @@ demos, the AWS certifications, a PowerShell lab and a career timeline. Everythin
 ### What is inside
 
 - **Relief in plain WebGL2.** On a computer, each pin in the opening is an automated test from Trampo.app or LançaQi. It takes one shader
-  and one mesh, with no 3D library, and the scene sleeps off screen or when the tab is hidden.
+  and one mesh, with no 3D library, and the scene sleeps off screen or when the tab is hidden. Without a graphics card, a still image
+  stays in its place.
 - **Motion without a library.** One curve, three durations and at most one ambient animation per screen. With reduced motion, everything
   stops in a readable final state.
 - **Two languages, one shape.** The text lives in `content/`, with the same type for both languages: if a translation is missing, the build

@@ -136,6 +136,9 @@ export function createRelief({ pins: count, view, touch, onLost }: ReliefOptions
     alpha: false,
     stencil: false,
     powerPreference: touch ? "low-power" : "high-performance",
+    // Sem placa de vídeo, como em máquina virtual ou acesso remoto, quem desenharia é o processador, e a página inteira
+    // sentiria. O navegador recusa a cena, e fica o pôster.
+    failIfMajorPerformanceCaveat: true,
   });
   if (!gl) return null;
 

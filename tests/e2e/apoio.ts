@@ -22,6 +22,20 @@ export async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, Math.round(innerWidth)))).toBeLessThanOrEqual(width);
 }
 
+/**
+ * Para os testes que são da cena 3D. Sem placa de vídeo, como no CI, o site fica com o pôster: aqui o teste aceita a cena
+ * desenhada pelo processador, sem suavizar as bordas, que é o mais caro. Com placa, nada muda.
+ */
+export const withScene = (page: Page) =>
+  page.addInitScript(() => {
+    type GetContext = (this: HTMLCanvasElement, type: string, options?: object) => RenderingContext | null;
+    const real = HTMLCanvasElement.prototype.getContext as GetContext;
+    const patient: GetContext = function (type, options) {
+      return real.call(this, type, options) ?? real.call(this, type, { ...options, failIfMajorPerformanceCaveat: false, antialias: false });
+    };
+    HTMLCanvasElement.prototype.getContext = patient as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
 /** Abre a página e espera o script assumir. Antes disso, um clique ainda não tem quem o atenda. */
 export async function openReady(page: Page, path: string) {
   await page.goto(path);

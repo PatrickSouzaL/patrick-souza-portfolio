@@ -379,13 +379,14 @@
     font-family: var(--font-jetbrains), ui-monospace, monospace;
     font-size: 15px;
   }
+  /* O nó pode acender bem atrás de uma palavra: o brilho fica baixo para nunca disputar com a letra. */
   .net-node {
     position: absolute;
     width: 26px;
     height: 26px;
     margin: -13px;
-    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     opacity: 0;
   }
   .net-packet {

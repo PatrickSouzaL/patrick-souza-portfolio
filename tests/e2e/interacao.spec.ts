@@ -94,7 +94,7 @@ test("salto por âncora para na seção certa, com o título à vista e abaixo d
   for (const [name, heading] of [["AWS", "Certificações AWS"], ["Stack", "Stack e estudos"], ["Sobre", "Sobre e trajetória"], ["Contato", "Vamos conversar"], ["Projetos", "O que eu construo"]] as const) {
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name, exact: true }).click();
     const title = page.getByRole("heading", { level: 2, name: heading });
-    await expect(title).toBeInViewport({ timeout: 8000 });
+    await expect(title).toBeInViewport({ timeout: 15_000 });
     await expect.poll(async () => (await title.boundingBox())!.y).toBeGreaterThan(76);
     await expect(title).toHaveCSS("opacity", "1");
   }

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { stackLinks } from "../../content/stack.ts";
 import { demoJobs } from "../../content/trampo-demo.ts";
-import { jump, openReady, phone, settled, walk } from "./apoio.ts";
+import { jump, openReady, phone, settled, walk, withScene } from "./apoio.ts";
 
 const sizes = [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const;
 
@@ -37,10 +37,16 @@ for (const [name, options] of sizes) {
       // Tela por tela, dentro da própria página: a cada parada, quem tem a vez e de quem é cada laço em andamento.
       const stops = await page.evaluate(async () => {
         const found: Array<{ top: number; live: string[]; offScreen: string[] }> = [];
+        const frame = () => new Promise((done) => requestAnimationFrame(done));
         for (let top = 0; top < document.documentElement.scrollHeight; top += innerHeight) {
           scrollTo({ top, behavior: "instant" });
-          // O tempo de a cena anterior terminar de apagar.
+          // A vez só troca com a tela desenhada, e quem sai ainda leva meio segundo para apagar. Com a máquina ocupada as
+          // duas coisas atrasam: espera o apagar terminar, com um limite para quem ficar preso nele aparecer aqui.
+          await frame();
+          await frame();
           await new Promise((done) => setTimeout(done, 600));
+          const limit = performance.now() + 3000;
+          while (document.querySelector('[data-live="fim"]') && performance.now() < limit) await frame();
           const running = document.getAnimations().filter((item) => item.effect?.getTiming().iterations === Infinity && item.playState === "running");
           const scenes = new Set(running.map((item) => (item.effect as KeyframeEffect).target?.closest("[data-live]") ?? document.body));
           found.push({
@@ -106,6 +112,7 @@ for (const [name, options] of sizes) {
 }
 
 test("um só `requestAnimationFrame`: relevo, contagem e ondas dividem o mesmo quadro", async ({ page }) => {
+  await withScene(page);
   await page.addInitScript(() => {
     const counter = window as unknown as { worst: number };
     counter.worst = 0;

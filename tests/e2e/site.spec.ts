@@ -5,7 +5,7 @@ import { contact } from "../../content/contact.ts";
 import { en } from "../../content/en/index.ts";
 import { pt } from "../../content/index.ts";
 import { decodePhone } from "../../lib/phone.ts";
-import { allPages, expectNoSidewaysScroll, openReady, phone, settled, walk, watchErrors } from "./apoio.ts";
+import { allPages, expectNoSidewaysScroll, openReady, phone, settled, walk, watchErrors, withScene } from "./apoio.ts";
 
 const digits = decodePhone(contact.phone.payload);
 
@@ -99,6 +99,7 @@ test("orçamento: nem biblioteca de animação nem motor 3D, e o código das se�
     if (response.url().endsWith(".js")) files.push(response.request().sizes().then((sizes) => sizes.responseBodySize, () => 0));
   });
   const downloaded = async () => (await Promise.all(files)).reduce((sum, size) => sum + size, 0);
+  await withScene(page);
   await page.goto("/");
   await expect(page.locator(".hero [data-relief]")).toHaveAttribute("data-relief", "live");
   const first = await downloaded();

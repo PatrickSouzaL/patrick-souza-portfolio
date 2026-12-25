@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PHONE_SHARE, totalTests } from "../../content/suites.ts";
-import { jump, openReady, phone, settled, watchErrors } from "./apoio.ts";
+import { jump, openReady, phone, settled, watchErrors, withScene } from "./apoio.ts";
 
 type Place = "abertura" | "contato";
 type Counted = Window & { draws: Record<string, number>; pins: number };
@@ -66,6 +66,8 @@ const hero = ".hero [data-relief]";
 /** Sem placa de vídeo a cena roda a poucos quadros por segundo: tempo de sobra, e um segundo de movimento entre uma foto e outra. */
 const patience = { timeout: 40_000, intervals: [1000] };
 
+test.beforeEach(({ page }) => withScene(page));
+
 test("a cena liga, só uma roda por vez, e volta ao pôster se perder o contexto", async ({ page }) => {
   const errors = watchErrors(page);
   const draws = await countDraws(page);
@@ -127,13 +129,13 @@ test("a onda atravessa o relevo sozinha, da esquerda para a direita", async ({ p
   await page.goto("/");
   await expect(page.locator(hero)).toHaveAttribute("data-relief", "live");
   await expect(page.locator(".hero")).toHaveAttribute("data-live", "sim");
-  // Onde está o verde, em faixas de um quarto da largura, lido na própria cena a cada 120ms.
-  const seen = await page.evaluate(async () => {
+  // Onde está o verde, em faixas de um quarto da largura, lido na própria cena a cada 120ms, até a onda chegar à ponta.
+  const seen = await page.evaluate(async (limit) => {
     const canvas = document.querySelector<HTMLCanvasElement>(".hero canvas")!;
     const small = new OffscreenCanvas(120, 60).getContext("2d", { willReadFrequently: true })!;
     const peaks: number[] = [];
     const frame = () => new Promise((done) => requestAnimationFrame(done));
-    for (const end = performance.now() + 12_000; performance.now() < end && peaks.at(-1) !== 3; ) {
+    for (const end = performance.now() + limit; performance.now() < end && peaks.at(-1) !== 3; ) {
       await frame();
       small.clearRect(0, 0, 120, 60);
       small.drawImage(canvas, 0, 0, 120, 60);
@@ -145,7 +147,7 @@ test("a onda atravessa o relevo sozinha, da esquerda para a direita", async ({ p
       await new Promise((done) => setTimeout(done, 100));
     }
     return peaks;
-  });
+  }, process.env.CI ? patience.timeout : 12_000);
   expect(seen.at(-1), seen.join(" → ")).toBe(3);
   expect(seen.filter((band, index) => index > 0 && band < seen[index - 1]!), seen.join(" → ")).toEqual([]);
 });
