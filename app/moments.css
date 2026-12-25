@@ -161,7 +161,7 @@
     appearance: none;
     background: transparent;
     cursor: grab;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
 
     &:active {
       cursor: grabbing;
@@ -1569,7 +1569,7 @@
   }
   .badge-link {
     border-radius: var(--radius-md);
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   .badge-plate {
     transform-style: preserve-3d;
@@ -1820,7 +1820,7 @@
     height: 20rem;
     cursor: grab;
     /* Na vertical o dedo rola a página; na horizontal ele gira o grafo. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
 
     &:active {
@@ -1928,7 +1928,7 @@
     cursor: grab;
     pointer-events: auto;
     /* Na vertical o dedo rola a página; na horizontal ele puxa o nó. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
 
     &:active {
@@ -2044,7 +2044,7 @@
     width: 12.5rem;
     margin-inline: auto;
     /* Na vertical o dedo rola a página; na horizontal ele move a lente. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
 
     & > img {
       width: 100%;
@@ -2134,9 +2134,14 @@
       display: none;
     }
   }
-  .trail-card {
-    /* Na fileira do celular o dedo puxa para os lados: a placa inclina, e não segura o gesto. */
+  /* Na fileira do celular o dedo puxa para os lados: a placa inclina, e não segura o gesto. O desenho do cabo também não. */
+  .trail-row .tilt {
     touch-action: auto;
+  }
+  .trail-view {
+    pointer-events: none;
+  }
+  .trail-card {
     height: 100%;
     padding: 0.875rem 1.125rem 1rem;
     border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { folders } from "../../content/disk-report.ts";
 import { demoJobs } from "../../content/trampo-demo.ts";
 import { ui } from "../../content/ui.ts";
-import { allPages, center, expectNoSidewaysScroll, jump, openReady, pages, phone, settled, verdictOf, walk, watchErrors } from "./apoio.ts";
+import { allPages, center, expectNoSidewaysScroll, frames, jump, openReady, pages, phone, settled, verdictOf, walk, watchErrors } from "./apoio.ts";
 
 /** Quantas telas a home pode ter. O celular é a versão editada da página: resumo primeiro, detalhe sob demanda. */
 const sizes = [
@@ -207,7 +207,43 @@ test.describe("toque", () => {
     }
   });
 
-  test("trajetória: o dedo puxa a fileira, e o marco da vez acende", async ({ page }) => {
+  test("fileiras: o dedo puxa qualquer uma, no alto, no meio e embaixo", async ({ page }) => {
+    await openReady(page, "/");
+    await walk(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined || y === undefined ? [] : [{ x, y }] });
+    let pulled = 0;
+    for (const row of await page.locator(".slider-row, .demo-track, .trail-row").all()) {
+      const name = (await row.getAttribute("class"))!;
+      if (!(await row.evaluate((item) => item.checkVisibility() && item.scrollWidth > item.clientWidth + 60))) continue;
+      for (const part of [0.2, 0.5, 0.8]) {
+        await row.evaluate((item) => {
+          item.scrollTo({ left: 0, behavior: "instant" });
+          const box = item.getBoundingClientRect();
+          scrollTo({ top: box.top + scrollY - Math.max((innerHeight - box.height) / 2, 120), behavior: "instant" });
+        });
+        // O dedo encosta no que está desenhado: a rolagem precisa ter chegado à tela.
+        await frames(page, 3);
+        await page.waitForTimeout(200);
+        // Em cima de um controle deslizante o dedo mexe nele, e não na fileira: o gesto começa ao lado.
+        const from = await row.evaluate((item, share) => {
+          const box = item.getBoundingClientRect();
+          const [x, y] = [Math.min(box.right, innerWidth) - 40, Math.min(box.top + box.height * share, innerHeight - 60)];
+          const free = [0, 26, -26, 52].find((step) => !document.elementFromPoint(x, y + step)?.closest('input[type="range"]'));
+          return { x, y: y + (free ?? 0) };
+        }, part);
+        await touch("touchStart", from.x, from.y);
+        for (let step = 1; step <= 10; step += 1) await touch("touchMove", from.x - step * 22, from.y);
+        await expect.poll(() => row.evaluate((item) => item.scrollLeft), { message: `${name}, a ${part} da altura` }).toBeGreaterThan(40);
+        await touch("touchEnd");
+      }
+      pulled += 1;
+    }
+    expect(pulled).toBeGreaterThanOrEqual(5);
+  });
+
+  test("trajetória: o marco da vez acende conforme a fileira anda", async ({ page }) => {
     await openReady(page, "/");
     await center(page, ".trail-row");
     const row = page.locator(".trail-row");

@@ -56,7 +56,7 @@
     position: relative;
     transform-style: preserve-3d;
     /* Na vertical o dedo rola a página; na horizontal ele inclina a placa. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
   .sheen {
     position: absolute;
@@ -105,7 +105,7 @@
   [data-lens] {
     position: relative;
     /* Na vertical o dedo rola a página; na horizontal ele leva a lente. */
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
 
     /* A cópia desenhada já está no lugar. */
     &[data-through] > img {
