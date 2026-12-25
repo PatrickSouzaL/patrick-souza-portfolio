@@ -9,23 +9,31 @@
 Site pessoal de Patrick Souza, analista de infraestrutura que também escreve o software que usa. Reúne três projetos com
 demonstração interativa, as certificações AWS, um laboratório de PowerShell e a trajetória. Tudo em português e em inglês.
 
-**Versão ao vivo:** em breve. O endereço entra aqui depois da publicação.
+**Versão ao vivo:** <https://patrick-souza-portfolio.vercel.app/>
 
 ### O que há por dentro
 
-- **Relevo em WebGL2 puro.** No computador, cada pino da abertura é um teste automatizado do Trampo.app ou do LançaQi. São um shader e
-  uma malha, sem biblioteca 3D, e a cena dorme fora da tela ou com a aba oculta. Sem placa de vídeo, fica uma imagem parada.
-- **Movimento sem biblioteca.** Uma curva, três durações e no máximo uma animação ambiente por tela. Com movimento reduzido, tudo para
-  em um estado final legível.
+- **Um sistema vivo atrás da página.** Um canvas só, em WebGL2 puro e sem biblioteca 3D. São 10.784 pinos, um por teste automatizado do
+  Trampo.app e do LançaQi, que mudam de formação conforme a seção: relevo, mostrador da nota, portões, disco, nuvem em duas zonas, grafo e cabo.
+- **Algo para mexer em cada seção.** A nota da vaga é refeita quando os critérios mudam. Uma despesa atravessa quatro camadas, e o valor
+  inventado é recusado. O mapa do disco abre pasta por pasta. Uma zona da nuvem cai, e a outra assume. O grafo da stack se arrasta e gira.
+- **A rolagem conduz.** GSAP com ScrollTrigger e Lenis chegam depois da abertura e dividem um relógio só com o resto da página.
+- **Profundidade e óptica.** Fundo, texto, placas e janelas ficam em planos diferentes, e cada plano responde ao mouse na distância dele. A
+  captura do LançaQi tem uma lupa, os selos ondulam, e a foto ganha volume com um mapa de profundidade. No celular quem faz isso é o dedo, e o
+  sensor de movimento só entra se a pessoa ligar.
+- **O texto vem primeiro.** Uma máscara apaga o fundo atrás de cada bloco de leitura, e um teste mede o contraste na página inteira. Com
+  movimento reduzido, sem JavaScript ou sem placa de vídeo, ficam fotos da mesma cena, com os rótulos no lugar.
+- **No celular, tópicos.** Cada seção abre com o resumo e a parte interativa. O detalhe fica em acordeões, e o texto está todo no HTML.
 - **Dois idiomas, um molde.** Os textos moram em `content/`, com o mesmo tipo para as duas línguas: faltou uma tradução, o build não passa.
   O JavaScript da página nunca traz o texto do outro idioma.
 - **Páginas estáticas e fechadas.** CSP com hash por página, sem cookie, sem rastreador e sem nenhum pedido a outro domínio.
-- **Testes no navegador.** Acessibilidade com axe, teclado, contraste, área de toque, página sem JavaScript e custo da rolagem.
+- **Testes no navegador.** Um critério de aceite por seção interativa, acessibilidade com axe, teclado, contraste, área de toque, página sem
+  JavaScript e custo da rolagem.
 - **Código do laboratório testado.** Os trechos de PowerShell rodam no CI, no 5.1 e no 7.
 
 ### Stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, WebGL2, Shiki, Playwright com axe e GitHub Actions.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, WebGL2, GSAP, Lenis, Shiki, Playwright com axe e GitHub Actions.
 
 ### Como rodar
 
@@ -44,13 +52,14 @@ npm run build && npm start   # versão de produção, com a CSP real
 | `npm run test:e2e` | Testes no navegador, sobre o build de produção. Rode `npm run build` antes |
 | `npm run test:lab` | Trechos do laboratório, no Windows com PowerShell 7 |
 | `npm run higiene` | Procura segredo, dado pessoal e metadado de imagem no que será publicado |
+| `npm run poster` | Refaz as fotos do fundo vivo. Com o endereço do site no ar, refaz também os cartões de compartilhamento |
 
 ### Onde está cada coisa
 
 | Pasta | Conteúdo |
 | --- | --- |
 | `app/` | Rotas (`(pt)` na raiz e `(en)/en`), estilos e metadados |
-| `components/` | Páginas, seções e a cena do relevo |
+| `components/` | Páginas, seções e, em `components/field/`, o fundo vivo |
 | `content/` | Todo o texto e os dados, em português e, em `content/en/`, em inglês |
 | `lib/` | Formatos, idioma, movimento e cálculos |
 | `tests/` | Unitários, navegador e laboratório |
@@ -76,24 +85,33 @@ Nenhuma variável de ambiente é obrigatória.
 Personal site of Patrick Souza, an infrastructure analyst who also writes software. It brings together three projects with interactive
 demos, the AWS certifications, a PowerShell lab and a career timeline. Everything in Portuguese and in English.
 
-**Live version:** coming soon. The address goes here after the first deploy.
+**Live version:** <https://patrick-souza-portfolio.vercel.app/en>
 
 ### What is inside
 
-- **Relief in plain WebGL2.** On a computer, each pin in the opening is an automated test from Trampo.app or LançaQi. It takes one shader
-  and one mesh, with no 3D library, and the scene sleeps off screen or when the tab is hidden. Without a graphics card, a still image
-  stays in its place.
-- **Motion without a library.** One curve, three durations and at most one ambient animation per screen. With reduced motion, everything
-  stops in a readable final state.
+- **A living system behind the page.** A single canvas in plain WebGL2, with no 3D library. It holds 10,784 pins, one per automated test in
+  Trampo.app and LançaQi, and they change formation with each section: relief, score dial, gates, disk, a cloud across two zones, graph and cable.
+- **Something to play with in every section.** The job score is worked out again when the criteria change. An expense crosses four layers, and
+  a made-up amount is refused. The disk map opens folder by folder. One cloud zone goes down, and the other takes over. The stack graph can be
+  dragged and rotated.
+- **Scrolling leads.** GSAP with ScrollTrigger and Lenis arrive after the opening and share a single clock with the rest of the page.
+- **Depth and optics.** Background, text, plates and windows sit on different planes, and each plane answers the mouse at its own distance. The
+  LançaQi screenshot has a magnifying lens, the badges ripple, and the photo gains volume from a depth map. On the phone a finger does the
+  job, and the motion sensor only joins in if the visitor turns it on.
+- **Text comes first.** A mask dims the background behind every block of text, and a test measures contrast down the whole page. With reduced
+  motion, without JavaScript or without a graphics card, photos of the same scene stay in its place, with the labels where they belong.
+- **Topics on the phone.** Each section opens with its summary and the interactive part. The detail sits in accordions, and all the text is in
+  the HTML.
 - **Two languages, one shape.** The text lives in `content/`, with the same type for both languages: if a translation is missing, the build
   fails. The page's JavaScript never carries the text of the other language.
 - **Static, locked-down pages.** A CSP with hashes per page, no cookies, no trackers and no request to any other domain.
-- **Browser tests.** Accessibility with axe, keyboard, contrast, touch targets, the page without JavaScript and the cost of scrolling.
+- **Browser tests.** One acceptance criterion per interactive section, accessibility with axe, keyboard, contrast, touch targets, the page
+  without JavaScript and the cost of scrolling.
 - **Lab code that is tested.** The PowerShell snippets run in CI, on 5.1 and on 7.
 
 ### Stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, WebGL2, Shiki, Playwright with axe, and GitHub Actions.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, WebGL2, GSAP, Lenis, Shiki, Playwright with axe, and GitHub Actions.
 
 ### Run it locally
 
@@ -112,13 +130,14 @@ npm run build && npm start   # production version, with the real CSP
 | `npm run test:e2e` | Browser tests against the production build. Run `npm run build` first |
 | `npm run test:lab` | Lab snippets, on Windows with PowerShell 7 |
 | `npm run higiene` | Looks for secrets, personal data and image metadata in what will be published |
+| `npm run poster` | Retakes the photos of the living background. With the address of the running site, it also remakes the sharing cards |
 
 ### Where things are
 
 | Folder | Contents |
 | --- | --- |
 | `app/` | Routes (`(pt)` at the root and `(en)/en`), styles and metadata |
-| `components/` | Pages, sections and the relief scene |
+| `components/` | Pages, sections and, under `components/field/`, the living background |
 | `content/` | All text and data, in Portuguese and, under `content/en/`, in English |
 | `lib/` | Formats, language, motion and calculations |
 | `tests/` | Unit, browser and lab tests |

@@ -13,8 +13,11 @@ const TrampoDemo = lazy(() => near("trampo-app").then(() => import("./trampo/tra
 const ApprovalFlow = lazy(() => near("lancaqi").then(() => import("./lancaqi/approval-flow")));
 const ReportTabs = lazy(() => near("analise-de-disco").then(() => import("./report/report-tabs")));
 const BadgeLink = lazy(() => near("aws").then(() => import("./badge-link")));
-const StackList = lazy(() => near("stack").then(() => import("./home/stack-list")));
-const ContactPanel = lazy(() => near("contato").then(() => import("./home/contact-panel")));
+const Failover = lazy(() => near("aws").then(() => import("./aws/failover")));
+const StackStage = lazy(() => near("stack").then(() => import("./stack/stack-stage")));
+const Portrait = lazy(() => near("sobre").then(() => import("./about/portrait")));
+const Trail = lazy(() => near("sobre").then(() => import("./about/trail")));
+const ContactDesk = lazy(() => near("contato").then(() => import("./contact/contact-desk")));
 
 export const TrampoIsland = (props: ComponentProps<typeof TrampoDemo>) => (
   <Activity>
@@ -40,14 +43,32 @@ export const BadgeIsland = (props: ComponentProps<typeof BadgeLink>) => (
   </Activity>
 );
 
-export const StackIsland = (props: ComponentProps<typeof StackList>) => (
+export const FailoverIsland = (props: ComponentProps<typeof Failover>) => (
   <Activity>
-    <StackList {...props} />
+    <Failover {...props} />
   </Activity>
 );
 
-export const ContactIsland = (props: ComponentProps<typeof ContactPanel>) => (
+export const StackIsland = (props: ComponentProps<typeof StackStage>) => (
   <Activity>
-    <ContactPanel {...props} />
+    <StackStage {...props} />
+  </Activity>
+);
+
+export const PortraitIsland = (props: ComponentProps<typeof Portrait>) => (
+  <Activity>
+    <Portrait {...props} />
+  </Activity>
+);
+
+export const TrailIsland = (props: ComponentProps<typeof Trail>) => (
+  <Activity>
+    <Trail {...props} />
+  </Activity>
+);
+
+export const ContactIsland = (props: ComponentProps<typeof ContactDesk>) => (
+  <Activity>
+    <ContactDesk {...props} />
   </Activity>
 );

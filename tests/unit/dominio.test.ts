@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fields, layoutPins } from "../../components/relief/layout.ts";
+import { fields, layoutPins } from "../../components/field/terrain.ts";
 import { commandsIn, MAX_INPUT, run } from "../../components/terminal/commands.ts";
 import { approvalQueue, cases, promptGate } from "../../content/cases.ts";
 import { certifications } from "../../content/certifications.ts";
@@ -11,11 +11,13 @@ import { milestones } from "../../content/profile.ts";
 import { marks } from "../../content/sections.ts";
 import { stack } from "../../content/stack.ts";
 import { PHONE_SHARE, suites, totalTests } from "../../content/suites.ts";
-import { criteria, demoJobs, salaryCriterion } from "../../content/trampo-demo.ts";
+import { demo as enDemo } from "../../content/en/trampo-demo.ts";
+import { criteria, demoJobs, dimensionNames, report } from "../../content/trampo-demo.ts";
 import { ui as pt } from "../../content/ui.ts";
 import { formatCents, formatCount, formatDate, formatDay, formatGb, formatMonth } from "../../lib/format.ts";
 import { decodePhone, encodePhone, formatPhone } from "../../lib/phone.ts";
 import { naiveCents, reimbursementCents } from "../../lib/reimbursement.ts";
+import { FATAL, rateJob, type Settings, startingSettings, summarize } from "../../lib/scoring.ts";
 import { squarify } from "../../lib/squarify.ts";
 import type { TerminalData } from "../../lib/terminal-data.ts";
 import { timeline } from "../../lib/timeline.ts";
@@ -110,10 +112,55 @@ test("prévia do Trampo.app: os pontos somam a nota, e a armadilha está no text
     assert.equal(sum(job.breakdown.map(([, , points]) => points)), job.score, job.id);
     // Todo critério da tela acende em uma linha da conta.
     const counted = new Set<string>(job.breakdown.map(([dimension]) => dimension));
-    for (const item of [...criteria, salaryCriterion]) assert.ok(counted.has(item.dimension), `${job.id}: ${item.name}`);
+    for (const item of criteria) assert.ok(counted.has(item.dimension), `${job.id}: ${item.name}`);
   }
   const trapped = demoJobs.find((job) => "trap" in job);
   assert.ok(trapped && trapped.text.includes(trapped.trap));
+});
+
+test("nota do Trampo.app: com os critérios de partida, a conta da página é a que o produto fez", () => {
+  for (const [index, job] of demoJobs.entries()) {
+    const result = rateJob(job.facts, startingSettings);
+    assert.equal(result.score, job.score, job.id);
+    assert.deepEqual(result.lines.map(({ dimension, outcome, points }) => [dimension, outcome, points]), job.breakdown, job.id);
+    assert.equal(summarize(dimensionNames, report, result), job.summary, job.id);
+    assert.equal(summarize(enDemo.dimensions, enDemo.report, result), enDemo.jobs[index]!.summary, job.id);
+  }
+});
+
+test("nota do Trampo.app: mexer nos critérios segue as regras do produto", () => {
+  const [match, trap, outside] = demoJobs;
+  const rate = (job: { facts: Parameters<typeof rateJob>[0] }, changes: Partial<Settings>) => rateJob(job.facts, { ...startingSettings, ...changes });
+  const points = (result: ReturnType<typeof rateJob>, dimension: string) => result.lines.find((line) => line.dimension === dimension)?.points;
+
+  // Eliminatório não atendido: tira 30 e a nota não passa de 20, por melhor que seja o resto.
+  const fatal = rate(match, { contract: { accepts: [false, true], level: FATAL } });
+  assert.deepEqual([fatal.score, fatal.band, fatal.fatal, points(fatal, "contrato")], [20, "foge", true, -30]);
+  assert.deepEqual(fatal.against, ["contrato"]);
+  // Ponderado não atendido: só deixa de somar.
+  assert.equal(points(rate(match, { contract: { accepts: [false, true], level: 3 } }), "contrato"), 0);
+  // Ignorar tira o critério da base, e o resto passa a valer mais.
+  const free = rate(match, { salary: { accepts: [], level: 0 } });
+  assert.equal(points(free, "salario"), 0);
+  assert.ok(free.score > match.score);
+  // Um degrau acima do aceito é parcial; com a stack em dia, não perde ponto.
+  const step = { accepts: [true, false, false], level: 6 };
+  assert.equal(rate(match, { seniority: step }).lines.find((line) => line.dimension === "senioridade")?.outcome, "Atende em parte");
+  assert.ok(points(rate(match, { seniority: step }), "senioridade")! > 0);
+  // Tudo abaixo do aceito pesa mesmo quando o critério só tem peso.
+  assert.equal(points(rate(match, { seniority: { accepts: [false, false, true], level: 2 } }), "senioridade"), -30);
+  // Aceitar presencial salva a vaga que era eliminada.
+  assert.equal(rate(outside, { model: { accepts: [true, true, true], level: FATAL } }).fatal, false);
+  // Quem não procura PowerShell recupera os 15 pontos que ele tirava.
+  assert.equal(points(rate(trap, { must: { accepts: [false, true], level: 6 } }), "stack")! > 0, true);
+  // Em qualquer combinação, a nota é a soma das linhas, dentro da régua.
+  for (const job of demoJobs) {
+    for (let level = 0; level <= FATAL; level += 1) {
+      const result = rate(job, { model: { accepts: [true, false, false], level }, city: { accepts: [true], level }, contract: { accepts: [true, true], level } });
+      const total = Math.min(Math.max(sum(result.lines.map((line) => line.points)), 0), 100);
+      assert.equal(result.score, result.fatal ? Math.min(total, 20) : total);
+    }
+  }
 });
 
 test("números dos projetos: o texto acompanha a contagem das suítes", () => {

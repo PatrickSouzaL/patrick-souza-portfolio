@@ -19,7 +19,7 @@ export function SiteHeader({ t, path }: { t: Dictionary; path?: string }) {
   ];
   return (
     <header className="site-header">
-      <div className="site-bar">
+      <div data-quiet="0.85" className="site-bar">
         <span aria-hidden="true" className="progress" />
         <div className="shell flex h-full items-center gap-x-2 md:gap-x-4 lg:gap-x-6">
           <Link href={home} className="tap mr-auto gap-3 text-[1.125rem] font-semibold tracking-tight">

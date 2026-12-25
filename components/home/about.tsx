@@ -1,5 +1,8 @@
 import Image from "next/image";
+import type { Mark } from "@/components/about/trail";
 import { Eyebrow } from "@/components/eyebrow";
+import { PortraitIsland, TrailIsland } from "@/components/islands";
+import { SceneStill } from "@/components/system/scene-still";
 import type { Dictionary } from "@/content/dictionary";
 import type { Milestone } from "@/content/schema";
 import { formatMonth } from "@/lib/format";
@@ -10,61 +13,67 @@ const period = ({ start, end }: Milestone, locale: Locale) =>
   [start, end].flatMap((month) => (month ? formatMonth(month, locale) : [])).join(" – ");
 
 /**
- * O retrato vem do conteúdo (`profile.portrait`): para trocar a foto, basta o arquivo e as medidas de lá. A camada em
- * cinza fica por baixo, e a colorida aparece por cima conforme a leitura avança.
+ * O retrato vem do conteúdo (`profile.portrait`): para trocar a foto, basta o arquivo e as medidas de lá. Os pinos do
+ * fundo leem a mesma imagem (`data-pins`).
  */
 export function About({ t }: { t: Dictionary }) {
   const { profile, locale } = t;
   const text = t.ui.about;
   const { portrait } = profile;
-  const picture = { src: portrait.src, width: portrait.width, height: portrait.height, quality: 82, sizes: "(min-width: 1024px) 28rem, 11rem" };
+  const marks = timeline(t.milestones, t.certifications).map(
+    (item): Mark => ({
+      id: `${item.start}-${item.title}`,
+      period: period(item, locale),
+      year: item.start.slice(0, 4),
+      kind: text.kinds[item.kind],
+      title: item.title,
+      place: item.place,
+      detail: item.detail,
+      now: item.end === "atual",
+    }),
+  );
   return (
-    <section id="sobre" className="section about" aria-labelledby="sobre-titulo">
+    <section id="sobre" data-stop="sobre" className="section about" aria-labelledby="sobre-titulo">
+      <SceneStill scene="about" />
       <div className="shell">
-        <Eyebrow t={t} id="sobre" />
-        <div className="grid-12 mt-5 gap-y-5 lg:mt-6 lg:grid-rows-[auto_1fr] lg:gap-y-10">
-          <div data-reveal="" className="col-span-12 lg:col-span-7 lg:col-start-6">
-            <h2 id="sobre-titulo" className="display-2">
-              {text.title}
-            </h2>
-            <p className="lead mt-3 lg:mt-4">{profile.about}</p>
-          </div>
-
-          <figure data-reveal="" className="col-span-12 lg:sticky lg:top-28 lg:col-span-4 lg:row-span-2 lg:row-start-1 lg:self-start">
-            <div className="glow mx-auto w-40 [--glow:12%] [--glow-inset:-30%] lg:w-auto">
-              <div className="portrait">
-                <Image {...picture} alt={portrait.alt} />
-                <Image {...picture} alt="" aria-hidden="true" className="portrait-color" />
+        <div data-scene="portrait" data-lead="" data-warm="" className="cover about-cover">
+          <Eyebrow t={t} id="sobre" />
+          <div className="about-grid">
+            <figure data-depth="0.06" className="about-photo">
+              <div data-plane="16">
+                <PortraitIsland depth={portrait.depth}>
+                  <Image
+                    src={portrait.src}
+                    width={portrait.width}
+                    height={portrait.height}
+                    alt={portrait.alt}
+                    quality={82}
+                    sizes="(min-width: 1024px) 28rem, 13rem"
+                    data-pins=""
+                  />
+                </PortraitIsland>
               </div>
-            </div>
-            <figcaption className="mt-3 lg:mt-5">
-              <p className="display-3 max-lg:text-center">{profile.name}</p>
-              <dl className="mt-2 grid grid-cols-2 gap-x-5 text-base leading-snug lg:block">
+            </figure>
+            <div data-plane="5" data-quiet="" className="about-text">
+              <h2 id="sobre-titulo" data-title="" className="cover-title">
+                {text.title}
+              </h2>
+              <p data-reveal="" className="lead mt-3 max-lg:text-[1.0625rem] lg:mt-5">
+                {profile.about}
+              </p>
+              <dl className="about-facts">
                 {profile.facts.map((fact) => (
-                  <div key={fact.label} className="border-t border-ink/11 py-2 lg:flex lg:py-2.5 lg:justify-between lg:gap-6">
-                    <dt className="shrink-0 text-mute">{fact.label}</dt>
-                    <dd className="lg:text-right">{fact.value}</dd>
+                  <div key={fact.label} data-reveal="" data-cascade="">
+                    <dt className="text-mute">{fact.label}</dt>
+                    <dd>{fact.value}</dd>
                   </div>
                 ))}
               </dl>
-            </figcaption>
-          </figure>
-
-          <ol data-ambient="servidor" className="thread timeline col-span-12 lg:col-span-7 lg:col-start-6">
-            {timeline(t.milestones, t.certifications).map((item) => (
-              <li key={`${item.start}-${item.title}`} data-now={item.end === "atual"}>
-                <span aria-hidden="true" className="thread-node" />
-                <p className="text-base leading-snug text-mute">
-                  <span className="text-ink">{period(item, locale)}</span> · {text.kinds[item.kind]}
-                </p>
-                <h3 className="mt-0.5 text-[1.125rem] lg:mt-1 leading-snug font-semibold tracking-tight lg:text-[1.375rem]">{item.title}</h3>
-                <p className="mt-0.5 leading-snug">{item.place}</p>
-                {item.detail && <p className="prose-line mt-1 leading-normal text-soft lg:mt-1.5">{item.detail}</p>}
-              </li>
-            ))}
-          </ol>
+            </div>
+          </div>
         </div>
       </div>
+      <TrailIsland marks={marks} label={text.trail} />
     </section>
   );
 }

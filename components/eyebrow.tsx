@@ -8,9 +8,13 @@ import type { SectionId } from "@/content/sections";
 export function Eyebrow({ t, id }: { t: Dictionary; id: SectionId }) {
   const { number, label } = t.marks[id];
   return (
-    <p data-reveal="" className="eyebrow">
+    <p data-reveal="" data-quiet="0.8" className="eyebrow">
       <span>
-        <span className="text-[1.125rem] leading-none font-semibold text-ink">{number}</span> — {label}
+        <span data-decode="" className="text-[1.125rem] leading-none font-semibold text-ink">
+          {number}
+        </span>
+        {" — "}
+        <span data-decode="">{label}</span>
       </span>
     </p>
   );

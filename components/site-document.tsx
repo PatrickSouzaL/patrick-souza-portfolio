@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
 import type { Dictionary } from "@/content/dictionary";
+import { PHONE_SHARE, totalTests } from "@/content/suites";
 import { fonts } from "@/lib/fonts";
 import { LANGUAGE_KEY, languageTags } from "@/lib/locale";
 import { AmbientScenes } from "./ambient-scenes";
 import { RevealObserver } from "./reveal-observer";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
+import { Choreography } from "./system/choreography";
+import { Foreground } from "./system/foreground";
+import { LivingField } from "./system/living-field";
+import { StatusBar } from "./system/status-bar";
 import "@/app/globals.css";
 
 /**
@@ -14,6 +19,9 @@ import "@/app/globals.css";
  */
 const followChoice = `try{if(localStorage.getItem("${LANGUAGE_KEY}")==="en"&&performance.getEntriesByType("navigation")[0].type==="navigate"&&!document.referrer.startsWith(location.origin+"/"))location.replace("/en"+location.pathname.replace(/\\/$/,"")+location.search+location.hash)}catch{}`;
 
+/** As páginas são fixas: este módulo só corre quando elas são geradas, no build de cada versão. */
+const builtAt = Date.now();
+
 interface SiteDocumentProps {
   t: Dictionary;
   /** Para onde o seletor de idioma leva quando o endereço aberto não existe. */
@@ -21,7 +29,7 @@ interface SiteDocumentProps {
   children: ReactNode;
 }
 
-/** O HTML em volta de toda página: idioma, letra, cabeçalho, rodapé e quem cuida do movimento. */
+/** O HTML em volta de toda página: idioma, letra, cabeçalho, rodapé, o fundo vivo e quem cuida do movimento. */
 export function SiteDocument({ t, path, children }: SiteDocumentProps) {
   return (
     <html lang={languageTags[t.locale]} className={fonts} data-scroll-behavior="smooth">
@@ -33,11 +41,17 @@ export function SiteDocument({ t, path, children }: SiteDocumentProps) {
         >
           {t.ui.skip}
         </a>
+        <LivingField pins={{ wide: totalTests, phone: totalTests / PHONE_SHARE }} />
         <SiteHeader t={t} path={path} />
         {children}
         <SiteFooter t={t} />
+        <Foreground />
+        <StatusBar text={t.ui.system} since={builtAt} />
+        <div aria-hidden="true" className="flights" />
+        <div aria-hidden="true" className="flights flights-page" />
         <RevealObserver />
         <AmbientScenes />
+        <Choreography />
       </body>
     </html>
   );

@@ -63,6 +63,40 @@ export const certifications = [
   { kind: "declarada", name: "Scrum Fundamentals Certified", issuer: "SCRUMstudy" },
 ] as const satisfies readonly Certification[];
 
+/**
+ * O que acontece quando uma zona de disponibilidade cai, como a documentação da AWS descreve: o balanceador só manda
+ * tráfego para alvos saudáveis, o banco Multi-AZ passa para a cópia da outra zona sem trocar de endereço, e o Auto
+ * Scaling repõe as máquinas em uma zona que está de pé. É simulação de estudo, e a página diz isso.
+ */
+export const awsFailover = {
+  title: "Uma VPC em duas zonas",
+  note: "Simulação de estudo do que a prova chama de tolerância a falhas. Não é um ambiente em produção.",
+  zones: ["Zona A", "Zona B"],
+  drop: "Derrubar a {zone}",
+  restore: "Restaurar as duas",
+  traffic: "{share} do tráfego",
+  off: "fora do ar",
+  parts: {
+    internet: "Internet",
+    vpc: "VPC",
+    gateway: "Internet Gateway",
+    publicNet: "Sub-rede pública",
+    privateNet: "Sub-rede privada",
+    database: "Banco",
+    standby: "Banco reserva",
+  },
+  steady: "As duas zonas dividem o tráfego. Derrube uma e veja o que a outra faz.",
+  events: [
+    "A {down} saiu do ar.",
+    "As verificações de saúde falham, e o balanceador para de mandar tráfego para lá.",
+    "O banco reserva assume na {up}, no mesmo endereço.",
+    "O Auto Scaling repõe as máquinas na {up}.",
+    "Serviço no ar, com uma zona só.",
+  ],
+  noticeDown: "aws, simulação: {zone} fora do ar",
+  noticeUp: "aws, simulação: serviço no ar",
+} as const;
+
 /** Laboratórios da trilha DevOps da FIAP. Estudo prático, nunca apresentado como operação em produção. */
 export const awsLabsNote = "Exercícios da trilha DevOps da FIAP, em conta de estudo.";
 

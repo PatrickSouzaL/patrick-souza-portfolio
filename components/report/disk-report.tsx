@@ -6,12 +6,10 @@ import { Ticks } from "@/components/ticks";
 import type { ReportData, Ui } from "@/content/dictionary";
 import type { Status } from "@/content/disk-report";
 import { useScene } from "@/lib/ambient";
-import { fill } from "@/lib/fill";
-import { formatCount, formatGb } from "@/lib/format";
+import { formatGb } from "@/lib/format";
 import type { Locale } from "@/lib/locale";
 import { useSignature } from "@/lib/use-signature";
 import { Drift } from "./drift";
-import { FolderMap } from "./folder-map";
 
 export interface ReportProps {
   report: ReportData;
@@ -29,29 +27,6 @@ function StatusLabel({ status, children }: { status: Status; children: ReactNode
       {children}
     </span>
   );
-}
-
-interface Kpi {
-  icon: IconName;
-  label: string;
-  value: ReactNode;
-  note: ReactNode;
-}
-
-/** Só a contagem de arquivos e pastas oscila: os outros valores entram em somas e nas recomendações. */
-function kpis({ report: { disk }, text, locale }: ReportProps): readonly Kpi[] {
-  const count = (value: number) => formatCount(value, locale);
-  return [
-    { icon: "disk", label: text.local, value: formatGb(disk.localGb, locale), note: fill(text.localNote, { total: formatGb(disk.totalGb, locale) }) },
-    { icon: "cloud", label: text.cloud, value: formatGb(disk.cloudGb, locale), note: text.cloudNote },
-    {
-      icon: "files",
-      label: text.files,
-      value: <Drift value={disk.files} spread={14} step={5} every={1300} format={count} />,
-      note: <Phrase text={text.filesNote} parts={{ count: <Drift value={disk.folders} spread={3} step={2} every={3100} format={count} /> }} />,
-    },
-    { icon: "sweep", label: text.clean, value: formatGb(disk.cleanableGb, locale), note: text.cleanNote },
-  ];
 }
 
 const celsius = (value: number) => `${value} °C`;
@@ -160,18 +135,7 @@ export function DiskReport(props: ReportProps) {
         </div>
 
         <div className="panel overflow-hidden">
-          <dl className="grid grid-cols-2 gap-px bg-ink/11 xl:grid-cols-4">
-            {kpis(props).map((kpi) => (
-              <div key={kpi.label} className="flex flex-col bg-surface p-3.5 sm:p-6">
-                <dt className="flex items-start gap-2 text-base leading-snug text-soft max-sm:order-2 max-sm:mt-0.5">
-                  <Icon name={kpi.icon} className="mt-0.5 size-5 text-mute max-sm:hidden" /> {kpi.label}
-                </dt>
-                <dd className="font-mono text-[1.3125rem] leading-tight font-bold tracking-tight max-sm:order-1 sm:mt-auto sm:pt-2 sm:text-[1.75rem]">{kpi.value}</dd>
-                <dd className="order-3 text-base leading-snug text-mute sm:mt-1">{kpi.note}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="border-t border-ink/11 p-3.5 sm:p-6">
+          <div className="p-3.5 sm:p-6">
             <SectorStrip {...props} />
             <p className="mt-2.5">
               <Phrase text={text.sum} parts={{ listed: <strong>{formatGb(listed, locale)}</strong>, total: formatGb(disk.totalGb, locale) }} />
@@ -202,10 +166,6 @@ export function DiskReport(props: ReportProps) {
         </div>
       </div>
 
-      <section className="panel p-4 sm:p-6">
-        <h3 className="display-3 mb-1.5 lg:mb-5">{text.folders}</h3>
-        <FolderMap {...props} />
-      </section>
     </div>
   );
 }

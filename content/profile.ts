@@ -17,6 +17,7 @@ export const profile = {
     alt: "Patrick Souza, de braços cruzados e camisa azul, sorrindo para a câmera",
     width: 848,
     height: 1060,
+    depth: "/assets/patrick-souza-profundidade.webp",
   },
   card: {
     src: "/assets/cartao.png",

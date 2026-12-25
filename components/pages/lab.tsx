@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CodeBlock } from "@/components/code-block";
 import { Icon } from "@/components/icon";
+import { SceneStill } from "@/components/system/scene-still";
 import type { Dictionary } from "@/content/dictionary";
 import { localPath } from "@/lib/locale";
 
@@ -8,14 +9,17 @@ export function LabPage({ t }: { t: Dictionary }) {
   const { page, snippets, result } = t.lab;
   const text = t.ui.lab;
   return (
-    <main id="conteudo">
+    <main id="conteudo" data-stop="lab" data-scene="opening" className="relative isolate">
+      <SceneStill scene="opening" eager />
       <header className="shell grid-12 gap-y-8 pt-28 pb-8 md:pt-40 lg:pt-44 lg:pb-16">
-        <div className="col-span-12 lg:col-span-7">
-          <h1 className="display-1">{text.title}</h1>
+        <div data-quiet="" className="col-span-12 lg:col-span-7">
+          <h1 data-plane="12" className="display-1">
+            {text.title}
+          </h1>
           <p className="lead mt-6">{page.lead}</p>
           <p className="prose-line mt-4 text-soft">{page.scope}</p>
         </div>
-        <nav aria-label={text.index} className="col-span-12 lg:col-span-5">
+        <nav data-quiet="" data-plane="7" aria-label={text.index} className="over-still col-span-12 lg:col-span-5">
           <ol>
             {snippets.map((item) => (
               <li key={item.slug} className="border-t border-ink/12 first:border-t-0">
@@ -29,15 +33,10 @@ export function LabPage({ t }: { t: Dictionary }) {
         </nav>
       </header>
 
-      {snippets.map((item, index) => (
-        <section
-          key={item.slug}
-          id={item.slug}
-          className={`section ${index % 2 === 0 ? "band" : ""}`}
-          aria-labelledby={`${item.slug}-titulo`}
-        >
+      {snippets.map((item) => (
+        <section key={item.slug} id={item.slug} className="section" aria-labelledby={`${item.slug}-titulo`}>
           <div className="shell grid-12 items-start gap-y-8">
-            <div data-reveal="" className="col-span-12 lg:sticky lg:top-28 lg:col-span-4">
+            <div data-reveal="" data-quiet="" className="col-span-12 lg:sticky lg:top-28 lg:col-span-4">
               <h2 id={`${item.slug}-titulo`} className="text-[clamp(1.5rem,2.2vw,2rem)] leading-tight font-semibold tracking-tight text-balance">
                 {item.title}
               </h2>
@@ -56,12 +55,12 @@ export function LabPage({ t }: { t: Dictionary }) {
       ))}
 
       <section className="shell grid-12 gap-y-8 pt-12 pb-24 lg:pt-16 lg:pb-32" aria-labelledby="completa">
-        <div data-reveal="" className="col-span-12 lg:col-span-7">
+        <div data-reveal="" data-quiet="" className="col-span-12 lg:col-span-7">
           <h2 id="completa" className="display-2">
             {page.closing.title}
           </h2>
           <p className="prose-line mt-5">{page.closing.text}</p>
-          <Link href={localPath(t.locale, "/cases/analise-de-disco")} className="cta mt-8">
+          <Link data-magnet="" href={localPath(t.locale, "/cases/analise-de-disco")} className="cta mt-8">
             {text.tool} <Icon name="arrow" className="nudge size-5" />
           </Link>
         </div>
@@ -69,7 +68,7 @@ export function LabPage({ t }: { t: Dictionary }) {
           <pre tabIndex={0} role="region" aria-label={text.result} className="panel overflow-x-auto px-5 py-5 text-code">
             {result}
           </pre>
-          <figcaption className="mt-3 text-base text-mute">{page.closing.resultNote}</figcaption>
+          <figcaption data-quiet="" className="mt-3 text-base text-mute">{page.closing.resultNote}</figcaption>
         </figure>
       </section>
     </main>

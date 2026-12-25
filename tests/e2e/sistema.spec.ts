@@ -1,0 +1,220 @@
+import { expect, type Page, test } from "@playwright/test";
+import { approvalQueue, valueFlow } from "../../content/cases.ts";
+import { demoJobs } from "../../content/trampo-demo.ts";
+import { ui } from "../../content/ui.ts";
+import { center, openReady, phone, settled, walk, withScene } from "./apoio.ts";
+
+/* O sistema em volta das seções: barra de estado, espinha da página, rastro do cursor, relógio único e provas que se revezam. */
+
+const sizes = [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const;
+
+for (const [name, options] of sizes) {
+  test.describe(name, () => {
+    test.use(options);
+
+    test("barra de estado: a seção da vez como serviço, a situação e a hora de Belo Horizonte, que anda", async ({ page }) => {
+      await openReady(page, "/");
+      const bar = page.getByRole("complementary", { name: ui.system.label });
+      await expect(bar).toBeInViewport({ ratio: 1 });
+      await expect(bar).toContainText("inicio");
+      const now = bar.locator(".status-now");
+      await expect(now).toHaveText(name === "celular" ? /^\d{2}:\d{2}$/ : /^\d{2}:\d{2}:\d{2}$/);
+      const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+      const expected = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date());
+      expect(Math.abs(minutes(await now.innerText()) - minutes(expected)) % (24 * 60 - 1)).toBeLessThanOrEqual(1);
+      if (name === "computador") {
+        const first = await now.innerText();
+        await expect(now).not.toHaveText(first);
+        await expect(bar.locator(".status-age")).toHaveText(/^\d+ d \d{2}:\d{2}:\d{2}$/);
+      }
+      for (const id of ["lancaqi", "aws", "contato"]) {
+        await center(page, `#${id} h2`);
+        await expect(bar).toContainText(id);
+      }
+      await page.context().setOffline(true);
+      await expect(bar).toContainText(ui.system.states.offline);
+      await page.context().setOffline(false);
+    });
+
+    test("movimento reduzido: nada em laço, nenhum revezamento, e a barra diz que está em modo calmo", async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ ...options, baseURL, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      await openReady(page, "/");
+      await walk(page);
+      await expect(page.getByRole("complementary", { name: ui.system.label })).toContainText(ui.system.states.calm.split(", ").at(-1)!);
+      expect(await page.evaluate(() => document.getAnimations().filter((item) => item.effect?.getTiming().iterations === Infinity).length)).toBe(0);
+      await expect(page.locator(".packet-cursor, .backbone-packet, .status-switch")).toHaveCount(0);
+      const before = await page.locator(".project-index").getAttribute("data-turn");
+      await center(page, ".project-index");
+      await page.waitForTimeout(4500);
+      expect(await page.locator(".project-index").getAttribute("data-turn")).toBe(before);
+      await context.close();
+    });
+
+    test("projetos: a prova se reveza sozinha quando ninguém está na lista", async ({ page }) => {
+      await openReady(page, "/");
+      await center(page, ".project-index");
+      const index = page.locator(".project-index");
+      await expect(index).toHaveAttribute("data-live", "sim");
+      const turns: string[] = [];
+      await expect
+        .poll(async () => {
+          const turn = (await index.getAttribute("data-turn"))!;
+          if (turns.at(-1) !== turn) turns.push(turn);
+          return turns.length;
+        }, { timeout: 12_000 })
+        .toBe(3);
+      expect(["0 1 2", "1 2 0", "2 0 1"]).toContain(turns.join(" "));
+    });
+  });
+}
+
+test("espinha da página: um nó por seção, a da vez marcada, e o clique leva até ela", async ({ page }) => {
+  await openReady(page, "/");
+  const rail = page.getByRole("navigation", { name: ui.system.map });
+  const current = rail.locator('a[aria-current="location"]');
+  await expect(rail.getByRole("link")).toHaveCount(9);
+  await expect(current).toHaveAttribute("href", "#abertura");
+  await center(page, "#aws h2");
+  await expect(current).toHaveAttribute("href", "#aws");
+  await rail.locator('a[href="#lancaqi"]').click();
+  await expect(page.getByRole("heading", { level: 2, name: "LançaQi" })).toBeInViewport({ timeout: 15_000 });
+  await expect(current).toHaveAttribute("href", "#lancaqi");
+});
+
+test("rastro do cursor: segue o mouse, desliga no botão, e a escolha fica guardada", async ({ page }) => {
+  await openReady(page, "/");
+  const trail = page.locator(".packet-cursor");
+  const shown = () => trail.evaluate((box) => [...box.children].filter((item) => Number((item as HTMLElement).style.opacity) > 0.05).length);
+  await page.mouse.move(300, 300);
+  await page.mouse.move(700, 380, { steps: 12 });
+  await expect.poll(shown, { intervals: [20] }).toBeGreaterThan(3);
+  // Parado, os pacotes entram no ponteiro e somem.
+  await expect.poll(shown).toBe(0);
+  const button = page.getByRole("button", { name: ui.system.trail });
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await button.click();
+  await expect(trail).toHaveCount(0);
+  await page.reload();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await expect(trail).toHaveCount(0);
+});
+
+test.describe("toque", () => {
+  test.use(phone(390, 844));
+  test("sem mouse não há rastro nem botão para ele", async ({ page }) => {
+    await openReady(page, "/");
+    await expect(page.locator(".packet-cursor, .status-switch")).toHaveCount(0);
+  });
+});
+
+test("um só laço de quadros: fundo, rolagem suave, espinha e contagens dividem o relógio do GSAP", async ({ page }) => {
+  await withScene(page);
+  await page.addInitScript(() => {
+    const counter = window as unknown as { asked: number };
+    counter.asked = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (step) => {
+      counter.asked += 1;
+      return request(step);
+    };
+  });
+  await openReady(page, "/");
+  await expect(page.locator("html")).toHaveAttribute("data-field", "live", { timeout: 60_000 });
+  await page.waitForTimeout(1500);
+  // Em repouso, com tudo isso vivo, ninguém abre um laço próprio.
+  const share = await page.evaluate(async () => {
+    const counter = window as unknown as { asked: number };
+    const frames = 40;
+    const from = counter.asked;
+    for (let index = 0; index < frames; index += 1) await new Promise((done) => requestAnimationFrame(done));
+    return (counter.asked - from - frames) / frames;
+  });
+  // O GSAP pede dois por quadro: o relógio, que é o de todo mundo, e um vazio dele, contra um defeito do Safari.
+  expect(share).toBeLessThan(2.3);
+});
+
+test("projetos: o ponteiro segura a prova na linha apontada", async ({ page }) => {
+  await openReady(page, "/");
+  await center(page, ".project-index");
+  const index = page.locator(".project-index");
+  await index.locator(".rail > li").nth(1).hover();
+  await expect(index).toHaveAttribute("data-turn", "1");
+  await expect(index).toHaveAttribute("data-held", "true");
+  await page.waitForTimeout(4500);
+  await expect(index).toHaveAttribute("data-turn", "1");
+});
+
+test("Trampo.app: apontar um critério destaca o pedaço da nota que ele deu", async ({ page }) => {
+  await openReady(page, "/");
+  const section = page.locator("#trampo-app");
+  await center(page, ".demo-pick");
+  await settled(section.getByRole("radio").first());
+  for (const job of demoJobs) {
+    await section.getByRole("radio", { name: job.label }).check();
+    await section.locator('.criterion[data-criterion="model"]').hover();
+    await expect(section.locator('.ui-segment[data-on="true"]')).toHaveCount(1);
+    await expect(section.locator('.ui-row[data-row="modelo"]')).toHaveAttribute("data-peek", "true");
+  }
+  await page.mouse.move(2, 2);
+  await expect(section.locator('.ui-segment[data-on="true"]')).toHaveCount(0);
+});
+
+test("LançaQi: apontar ou clicar numa camada mostra a regra que ela impõe", async ({ page }) => {
+  await openReady(page, "/");
+  const step = page.locator(".flow-step").nth(1);
+  await settled(page.getByRole("button", { name: approvalQueue.approve }));
+  const rule = step.locator(".flow-rule");
+  await expect(rule).toHaveText(valueFlow[1].rule);
+  await page.mouse.move(2, 2);
+  await expect(rule).toHaveCSS("opacity", "0");
+  await step.hover();
+  await expect(rule).toHaveCSS("opacity", "1");
+  await page.mouse.move(2, 2);
+  await expect(rule).toHaveCSS("opacity", "0");
+  await step.getByRole("button").click();
+  await page.mouse.move(2, 2);
+  await expect(rule).toHaveCSS("opacity", "1");
+  await expect(step.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("disco: apontar uma pasta acende o bloco dela e mostra o que há dentro", async ({ page }) => {
+  await openReady(page, "/");
+  const stage = page.locator(".disk-stage");
+  await settled(stage.getByRole("button", { name: ui.report.run }));
+  await center(page, ".disk-stage");
+  await expect(stage).toHaveAttribute("data-scanning", "false", { timeout: 15_000 });
+  await stage.locator(".disk-list button").nth(4).hover();
+  await expect(stage.locator(".slab").nth(3)).toHaveAttribute("data-peek", "true");
+  await expect(stage.locator(".folder-detail")).toContainText("ProgramData");
+  await page.mouse.move(2, 2);
+  await expect(stage.locator('.slab[data-peek="true"]')).toHaveCount(0);
+});
+
+test("disco: a telemetria oscila perto do valor do HTML, e as contas não mudam", async ({ page }) => {
+  await openReady(page, "/");
+  const panel = page.locator("#analise-de-disco [data-ambient]").first();
+  await settled(page.getByRole("button", { name: ui.report.run }));
+  await center(page, "#analise-de-disco [data-ambient] dl");
+  await expect(panel).toHaveAttribute("data-live", "sim");
+  const heat = panel.getByText(/^\d+ °C$/);
+  const seen = new Set<string>();
+  await expect.poll(async () => seen.add((await heat.innerText()).trim()).size, { timeout: 20_000 }).toBeGreaterThan(1);
+  for (const value of seen) expect(["40 °C", "41 °C", "42 °C"]).toContain(value);
+});
+
+/** Laços do CSS que correm agora: só o que está à vista ou é da barra. */
+const loops = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((item) => item.effect?.getTiming().iterations === Infinity && item.playState === "running")
+      .map((item) => String((item.effect as KeyframeEffect).target?.className)),
+  );
+
+test("laços: em repouso, na página inteira, quase nada se repete pelo CSS", async ({ page }) => {
+  await openReady(page, "/");
+  await walk(page);
+  await page.waitForTimeout(400);
+  expect((await loops(page)).length).toBeLessThanOrEqual(3);
+});

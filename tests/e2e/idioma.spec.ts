@@ -48,7 +48,8 @@ test("em inglês não sobra texto de interface em português, nem para o leitor 
   const names = /Análise de disco e hardware|LançaQi|Sólides|Centro Universitário Newton Paiva|Hype Tecnologia|Português|\S+\.com\b/g;
   const leftover = /[ãõçáéíóúâêôà]|\b(de|da|das|dos|para|com|uma|você|seus?|suas?|pelo|pela|ou|vagas?|nota)\b/i;
   for (const path of pages.map(inEnglish)) {
-    await page.goto(path);
+    await openReady(page, path);
+    await expect(page.locator(".status-bar")).toHaveAttribute("data-ready", "true");
     const texts = await page.evaluate(() => {
       const found: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

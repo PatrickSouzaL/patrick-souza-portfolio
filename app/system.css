@@ -1,0 +1,428 @@
+/*
+ * O sistema em volta das seções: o fundo vivo, a barra de estado, a espinha da página e o rastro do cursor.
+ * Nada aqui recebe clique no lugar do conteúdo, e nada depende de mouse para informar.
+ */
+:root {
+  /* Altura da barra de estado. A página reserva o lugar dela no fim, e quem ocupa a tela inteira desconta. */
+  --status: 2rem;
+
+  @media (min-width: 64rem) {
+    --status: 2.25rem;
+  }
+  /* Sem script a barra não tem hora nem situação para dizer: ela sai, e o lugar dela também. */
+  @media (scripting: none) {
+    --status: 0rem;
+  }
+}
+
+@layer base {
+  /* O fundo fica atrás de tudo, inclusive do que tem `z-index` negativo dentro de uma seção. */
+  body {
+    isolation: isolate;
+    padding-bottom: var(--status);
+  }
+}
+
+@layer components {
+  /* ---------- Fundo vivo ---------- */
+
+  /*
+   * `lvh`: no celular a barra do navegador aparece e some, e a tela da cena não muda de tamanho a cada vez.
+   * Aparece quando o primeiro quadro está pronto; até lá, e sem ela, o fundo é a própria página.
+   */
+  .field {
+    position: fixed;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100lvh;
+    opacity: 0;
+    pointer-events: none;
+
+    [data-field="live"] & {
+      opacity: 1;
+      transition: opacity var(--t-reveal) var(--ease-out);
+    }
+    [data-field="still"] & {
+      display: none;
+    }
+    @media print {
+      display: none;
+    }
+  }
+
+  /*
+   * A imagem parada de cada seção: um quadro da mesma cena, para quem prefere sem movimento, não tem placa de vídeo ou
+   * economiza dados. Quem tem a cena viva nem a baixa.
+   */
+  .scene-still {
+    inset: 0 0 auto;
+    height: min(100svh, 100%);
+    mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 62%, transparent);
+
+    & img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* No celular a moldura do diagrama já está na primeira tela da seção: as duas fotos não se encostam. */
+    @media (width < 64rem) {
+      [data-scene="aws"] > & {
+        height: min(62svh, 100%);
+      }
+    }
+  }
+  /* A mesma coisa dentro de uma moldura: a formação no tamanho em que a cena se encaixaria ali, com os rótulos dela. */
+  .frame-still {
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    translate: -50% -50%;
+
+    & img {
+      width: 100%;
+      height: 100%;
+      mask-image:
+        linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+        linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+      mask-composite: intersect;
+    }
+  }
+  /* Na foto não há a máscara de leitura da cena viva: o bloco que passa por cima dela leva o próprio véu. */
+  .over-still {
+    --veil: color-mix(in srgb, var(--color-obsidian-950) 84%, transparent);
+
+    [data-field="still"] & {
+      background: var(--veil);
+      box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      background: var(--veil);
+      box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+    }
+    @media (scripting: none) {
+      background: var(--veil);
+      box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+    }
+  }
+  .scene-still,
+  .frame-still {
+    display: none;
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+
+    [data-field="still"] & {
+      display: block;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      display: block;
+    }
+    @media (scripting: none) {
+      display: block;
+    }
+    @media print {
+      display: none !important;
+    }
+  }
+
+  /* ---------- Barra de estado ---------- */
+
+  .status-bar {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    height: var(--status);
+    border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
+    background: var(--color-obsidian-950);
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-size: var(--text-code);
+    line-height: 1.3;
+    white-space: nowrap;
+    color: var(--color-soft);
+
+    @media print {
+      display: none;
+    }
+    @media (scripting: none) {
+      display: none;
+    }
+  }
+  .status-dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-phosphor);
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: inherit;
+      opacity: 0.35;
+      transform: scale(1.8);
+    }
+    [data-state="starting"] & {
+      background: color-mix(in srgb, var(--color-ink) 60%, transparent);
+    }
+    [data-state="offline"] & {
+      background: var(--color-amber);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-state="running"] &::after {
+        animation: beat 2.8s var(--ease-out) infinite;
+      }
+    }
+  }
+  /* O aviso do que acabou de acontecer entra ao lado da situação. No celular ele toma o lugar do relógio. */
+  .status-message {
+    min-width: 0;
+    overflow: clip;
+    text-overflow: ellipsis;
+    color: var(--color-phosphor);
+    opacity: 0;
+    transform: translateY(0.5rem);
+    transition:
+      opacity var(--t-reveal) var(--ease-out),
+      transform var(--t-reveal) var(--ease-out);
+
+    &[data-on] {
+      opacity: 1;
+      transform: none;
+    }
+    @media (width < 48rem) {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      padding-inline: 1.25rem;
+      background: var(--color-obsidian-950);
+      pointer-events: none;
+    }
+  }
+  .status-clock {
+    display: flex;
+    flex: none;
+    gap: 1.5rem;
+    visibility: hidden;
+
+    [data-ready] & {
+      visibility: visible;
+    }
+  }
+  /* O lugar do número já está reservado: ele chega depois do HTML e não empurra nada. */
+  .status-now,
+  .status-age {
+    display: inline-block;
+    min-width: 5ch;
+    color: var(--color-ink);
+
+    @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+      min-width: 8ch;
+    }
+  }
+  .status-age {
+    min-width: 12ch;
+
+    @media (prefers-reduced-motion: reduce) {
+      min-width: 9ch;
+    }
+  }
+  .status-switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    height: 100%;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--color-ink);
+      }
+    }
+  }
+  .status-toggle {
+    position: relative;
+    width: 1.75rem;
+    height: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 50%, transparent);
+    border-radius: 999px;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0.1875rem;
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-top: -0.25rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--color-ink) 60%, transparent);
+      transition: transform var(--t-micro) var(--ease-out);
+    }
+    [aria-pressed="true"] > &::before {
+      background: var(--color-phosphor);
+      transform: translateX(0.75rem);
+    }
+  }
+
+  /* ---------- Espinha da página ---------- */
+
+  .backbone {
+    position: fixed;
+    z-index: 15;
+    top: 50%;
+    right: 1.125rem;
+    width: 1px;
+    height: min(56svh, 30rem);
+    transform: translateY(-50%);
+    display: none;
+
+    @media (min-width: 80rem) and (min-height: 36rem) {
+      display: block;
+    }
+    @media print {
+      display: none;
+    }
+
+    & > ol {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    & li {
+      position: relative;
+      height: 0;
+    }
+    /* O alvo é maior que o ponto, e cresce para dentro da página, onde a margem é vazia. */
+    & a {
+      position: absolute;
+      top: -1rem;
+      right: -1.125rem;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      width: 2.25rem;
+      height: 2rem;
+
+      &::after {
+        content: "";
+        position: absolute;
+        right: 0.8125rem;
+        width: 0.625rem;
+        height: 0.625rem;
+        border: 2px solid color-mix(in srgb, var(--color-ink) 46%, var(--color-obsidian-950));
+        border-radius: 999px;
+        background: var(--color-obsidian-950);
+        transition: transform var(--t-micro) var(--ease-out);
+      }
+      &[data-past]::after {
+        border-color: var(--color-phosphor);
+      }
+      &[aria-current]::after {
+        background: var(--color-phosphor);
+        transform: scale(1.35);
+      }
+    }
+  }
+  .backbone-line {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-ink) 24%, transparent);
+  }
+  .backbone-fill {
+    background: var(--color-phosphor);
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  .backbone-packet {
+    position: absolute;
+    top: -0.75rem;
+    left: -0.125rem;
+    width: 0.3125rem;
+    height: 0.875rem;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, transparent, var(--color-phosphor) 60%, #fff);
+    opacity: 0;
+  }
+  .backbone-label {
+    position: absolute;
+    right: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+    border-radius: var(--radius-md);
+    background: var(--color-raised);
+    font-size: 1rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(0.5rem);
+    pointer-events: none;
+    transition:
+      opacity var(--t-micro) var(--ease-out),
+      transform var(--t-micro) var(--ease-out);
+
+    a:focus-visible > & {
+      opacity: 1;
+      transform: none;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      a:hover > & {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+
+  /* ---------- Rastro do cursor ---------- */
+
+  .packet-cursor {
+    position: fixed;
+    z-index: 60;
+    inset: 0;
+    pointer-events: none;
+    contain: strict;
+
+    & > i {
+      position: absolute;
+      top: -0.1875rem;
+      left: -0.1875rem;
+      width: 0.375rem;
+      height: 0.375rem;
+      background: var(--color-phosphor);
+      opacity: 0;
+      will-change: transform;
+    }
+  }
+
+  /* ---------- Título que entra por trás da máscara ---------- */
+
+  /* A máscara tem folga embaixo: sem ela, a perna do `g` e do `ç` seria cortada durante a entrada. */
+  .title-line-mask {
+    margin-bottom: -0.16em;
+    padding-bottom: 0.16em;
+  }
+}
+
+/* O pulso de um serviço no ar: um anel sai do ponto e se desfaz. */
+@keyframes beat {
+  0% {
+    opacity: 0.6;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}

@@ -4,18 +4,17 @@ import type { Dictionary } from "@/content/dictionary";
 
 export function Stack({ t }: { t: Dictionary }) {
   return (
-    <section id="stack" className="section band" aria-labelledby="stack-titulo">
+    <section id="stack" data-stop="stack" data-scene="stack" className="section" aria-labelledby="stack-titulo">
       <div className="shell">
         <Eyebrow t={t} id="stack" />
-        <div data-ambient="servidor" className="glow stack-layout mt-4">
-          <div data-reveal="" className="stack-head">
-            <h2 id="stack-titulo" className="display-2">
-              {t.ui.stack.title}
-            </h2>
-            <p className="lead mt-2 text-soft max-lg:mb-5">{t.stackIntro}</p>
-          </div>
-          <StackIsland stack={t.stack} text={t.ui.stack} />
-        </div>
+        <StackIsland stack={t.stack} text={t.ui.stack}>
+          <h2 id="stack-titulo" data-title="" className="cover-title graph-title">
+            {t.ui.stack.title}
+          </h2>
+          <p data-reveal="" className="lead mt-2 text-soft max-lg:text-[1.0625rem]">
+            {t.stackIntro}
+          </p>
+        </StackIsland>
       </div>
     </section>
   );

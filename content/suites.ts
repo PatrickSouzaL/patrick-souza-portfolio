@@ -32,6 +32,6 @@ export const suites = [
 
 export const totalTests = suites.reduce((sum, suite) => sum + suite.count, 0);
 
-/** No celular o relevo tem um quarto dos pinos, e o texto do resumo acompanha a conta. */
-export const PHONE_SHARE = 4;
-export const pinNote = { wide: "Um por pino do relevo 3D.", phone: "Quatro por pino do relevo." } as const;
+/** No celular o relevo tem metade dos pinos, e o texto do resumo acompanha a conta. */
+export const PHONE_SHARE = 2;
+export const pinNote = { wide: "Um por pino do relevo 3D.", phone: "Dois por pino do relevo." } as const;

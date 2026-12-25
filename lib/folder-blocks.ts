@@ -3,12 +3,22 @@ import { type Rect, squarify } from "./squarify";
 
 const AREA: Rect = { x: 0, y: 0, w: 160, h: 116 };
 
-const place = (rect: Rect, inside: Rect) => ({
-  left: `${(rect.x / inside.w) * 100}%`,
-  top: `${(rect.y / inside.h) * 100}%`,
-  width: `${(rect.w / inside.w) * 100}%`,
-  height: `${(rect.h / inside.h) * 100}%`,
+/** Um lugar no mapa, em porcentagem. */
+export interface Place {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const place = (rect: Rect, inside: Rect): Place => ({
+  left: (rect.x / inside.w) * 100,
+  top: (rect.y / inside.h) * 100,
+  width: (rect.w / inside.w) * 100,
+  height: (rect.h / inside.h) * 100,
 });
+
+export const percent = ({ left, top, width, height }: Place) => ({ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
 
 /** Cada pasta vira um bloco, e as subpastas dividem o bloco entre si, da maior para a menor. */
 export function folderBlocks(folders: readonly Folder[]) {
@@ -18,12 +28,11 @@ export function folderBlocks(folders: readonly Folder[]) {
     AREA,
   ).map((block, index) => {
     const inside: Rect = { x: 0, y: 0, w: block.w, h: block.h };
-    const sizes = (folders[index]?.children ?? []).map((child) => child.gb * scale).sort((x, y) => y - x);
-    return {
-      style: place(block, AREA),
-      /** Meio do bloco na largura do mapa, de 0 a 1: é a hora em que a linha de varredura passa por ele. */
-      center: (block.x + block.w / 2) / AREA.w,
-      cells: squarify(sizes, inside).map((cell) => place(cell, inside)),
-    };
+    const children = [...(folders[index]?.children ?? [])].sort((x, y) => y.gb - x.gb);
+    const cells = squarify(
+      children.map((child) => child.gb * scale),
+      inside,
+    );
+    return { place: place(block, AREA), cells: children.map((child, order) => ({ ...child, place: place(cells[order]!, inside) })) };
   });
 }

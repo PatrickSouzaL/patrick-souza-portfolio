@@ -1,7 +1,7 @@
 import type { StackData } from "../dictionary";
 import { stack as pt, type StackId, stackLinks } from "../stack.ts";
 
-const texts: Record<StackId, { name: string; use: string; goal: string }> = {
+const texts: Record<StackId, { name: string; short?: string; use: string; goal: string }> = {
   powershell: {
     name: "PowerShell",
     use: "Diagnostics, maintenance and account offboarding in day-to-day operations.",
@@ -49,6 +49,7 @@ const texts: Record<StackId, { name: string; use: string; goal: string }> = {
   },
   observabilidade: {
     name: "Observability",
+    short: "Observability",
     use: "Metrics, logs and traces: what to measure and when to wake someone up.",
     goal: "A dashboard and an alert from the telemetry the Trampo.app API already emits.",
   },
