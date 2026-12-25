@@ -234,8 +234,8 @@ export function polish() {
 
     if (waves.length > 0) return;
     if (!hand.in && lens.power < 0.01) return leave();
-    // Mouse parado em cima da lente: o último quadro fica na tela, e ninguém redesenha.
-    if (Math.hypot(lens.x - hand.x, lens.y - hand.y + (touch ? THUMB.above : 0)) > 0.05 || (loupe ? 1 : 0) - lens.power > 0.004) return;
+    // Mouse parado em cima da lente: o último quadro fica na tela, e ninguém redesenha. Enquanto ela abre ou fecha, segue desenhando.
+    if (Math.hypot(lens.x - hand.x, lens.y - hand.y + (touch ? THUMB.above : 0)) > 0.05 || Math.abs((loupe ? 1 : 0) - lens.power) > 0.004) return;
     stop?.();
     stop = undefined;
   }

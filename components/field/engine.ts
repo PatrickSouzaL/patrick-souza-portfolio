@@ -618,7 +618,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     if (!ground) return;
     const { waves, half: middle, texture, summit } = ground;
     if (terrain > 0.02) {
-      const spot = pointer.on ? touchGround() : null;
+      // Em aparelho lento o dedo encosta e sai entre dois quadros: o toque ainda vale no quadro seguinte.
+      const spot = pointer.on || pointer.press ? touchGround() : null;
       if (spot) {
         const landing = touchAt.power < 0.05;
         const pull = landing ? 1 : 1 - Math.exp(-seconds * 18);

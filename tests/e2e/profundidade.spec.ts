@@ -11,7 +11,16 @@ const shift = (item: Locator) => item.evaluate((node) => Number.parseFloat((node
 /** O maior ângulo da placa, em graus. */
 const angle = (item: Locator) => item.evaluate((node) => Math.max(0, ...((node as HTMLElement).style.transform.match(/-?[\d.]+(?=deg)/g) ?? []).map((value) => Math.abs(Number(value)))));
 
-test.beforeEach(({ page }) => withScene(page));
+/** Põe o mouse em cima de um alvo que não para quieto. O `hover` esperaria ele parar. */
+async function reach(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/*
+ * A cena só é ligada (`withScene`) nos testes que são dela. No CI quem a desenha é o processador, a um ou dois quadros por
+ * segundo, e planos, placas e ondas, que não dependem dela, esperariam por cada um.
+ */
 
 test("planos: quem está mais perto da câmera anda mais, sempre contra o olhar", async ({ page }) => {
   const errors = watchErrors(page);
@@ -67,11 +76,12 @@ test("LançaQi: as quatro camadas chegam empilhadas em profundidade e se separam
 });
 
 test("grafo: arrastar o vazio gira tudo, e a ordem de quem está na frente muda", async ({ page }) => {
+  await withScene(page);
   await openReady(page, "/");
   await live(page);
   await center(page, ".graph-stage");
   const nodes = page.locator(".graph-node");
-  await settled(nodes.first());
+  await settled(page.locator(".graph-stage button").first());
   const read = () => nodes.evaluateAll((items) => items.map((item) => ({ x: item.getBoundingClientRect().x, z: Number((item as HTMLElement).style.zIndex) })));
   await expect.poll(async () => new Set((await read()).map(({ z }) => z)).size).toBeGreaterThan(2);
   const before = await read();
@@ -79,7 +89,7 @@ test("grafo: arrastar o vazio gira tudo, e a ordem de quem está na frente muda"
   await page.mouse.move(box.x + box.width * 0.35, box.y + box.height - 14);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.35 + 260, box.y + box.height - 20, { steps: 10 });
-  await expect.poll(async () => (await read()).filter(({ x }, index) => Math.abs(x - before[index]!.x) > 40).length).toBeGreaterThanOrEqual(4);
+  await expect.poll(async () => (await read()).filter(({ x }, index) => Math.abs(x - before[index]!.x) > 40).length, { timeout: 20_000 }).toBeGreaterThanOrEqual(4);
   const after = await read();
   await page.mouse.up();
   const order = (list: typeof before) => list.map((item, index) => ({ index, z: item.z })).sort((a, b) => a.z - b.z).map(({ index }) => index).join();
@@ -87,6 +97,7 @@ test("grafo: arrastar o vazio gira tudo, e a ordem de quem está na frente muda"
 });
 
 test("cursor: o anel diz o que dá para fazer em cada lugar, e some com o rastro", async ({ page }) => {
+  await withScene(page);
   await openReady(page, "/");
   const ring = page.locator(".pointer-ring");
   await expect(ring).toHaveAttribute("aria-hidden", "true");
@@ -95,12 +106,14 @@ test("cursor: o anel diz o que dá para fazer em cada lugar, e some com o rastro
   await expect(ring).toHaveAttribute("data-kind", "link");
   await live(page);
   await center(page, ".graph-stage");
-  await settled(page.locator(".graph-node").first());
+  await settled(page.locator(".graph-stage button").first());
   const box = (await page.locator(".graph-view").boundingBox())!;
   await page.mouse.move(box.x + 30, box.y + box.height - 12);
   await expect(ring).toHaveAttribute("data-kind", "orbit");
-  await page.locator(".graph-node").nth(4).hover();
-  await expect(ring).toHaveAttribute("data-kind", "drag");
+  await expect(async () => {
+    await reach(page, page.locator(".graph-node").nth(4));
+    await expect(ring).toHaveAttribute("data-kind", "drag", { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: ui.system.trail }).click();
   await expect(ring).toHaveCount(0);
 });
@@ -117,26 +130,37 @@ test("imagens: a lente abre na captura e a onda passa no selo, e as duas vão em
     await expect(async () => {
       await page.mouse.move(4, 400);
       await target.hover();
-      await expect(target.locator("canvas.lens")).toBeAttached({ timeout: 700 });
-    }).toPass({ timeout: 15_000 });
+      await expect(target.locator("canvas.lens")).toBeAttached({ timeout: process.env.CI ? 5_000 : 700 });
+    }).toPass({ timeout: process.env.CI ? 60_000 : 15_000 });
     await expect(target).toHaveAttribute("data-through", "");
+    // O mouse descansa até a onda acabar e o desenho parar. Ao sair, a lente ainda tem de fechar.
+    await page.waitForTimeout(1600);
     await page.mouse.move(4, 400);
-    await expect(page.locator("canvas.lens")).toHaveCount(0);
+    await expect(page.locator("canvas.lens")).toHaveCount(0, { timeout: process.env.CI ? 60_000 : 5_000 });
     await expect(target.locator("img")).toHaveCSS("opacity", /^(1|0\.9)$/);
   }
   expect(errors).toEqual([]);
 });
 
 test("troca de estado: a onda passa pelo painel e não deixa filtro nenhum", async ({ page }) => {
+  await page.clock.install();
   await openReady(page, "/");
   await center(page, ".demo-pick");
   const choice = page.locator(".demo-pick label").nth(2);
   await settled(choice);
   const panels = page.locator(".demo-panel > div");
   const filters = () => panels.evaluateAll((items) => items.map((item) => (item as HTMLElement).style.filter).join(""));
+  // Daqui em diante o relógio é do teste: sem placa de vídeo um quadro demora mais que a onda, e ela passaria entre dois.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await choice.click();
-  await expect.poll(filters, { intervals: [20] }).toContain("#onda");
-  await expect.poll(filters).toBe("");
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(60);
+      return filters();
+    })
+    .toContain("#onda");
+  await page.clock.runFor(1500);
+  expect(await filters()).toBe("");
 });
 
 test("retrato: ganha volume, e a foto da página continua lá, com o texto dela", async ({ page }) => {
@@ -151,6 +175,7 @@ test("retrato: ganha volume, e a foto da página continua lá, com o texto dela"
 });
 
 test("janela aberta por cima: o fundo recua, e volta quando ela fecha", async ({ page }) => {
+  await withScene(page);
   await openReady(page, "/");
   await live(page);
   await planes(page, "mouse");

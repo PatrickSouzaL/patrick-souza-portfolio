@@ -121,17 +121,19 @@ test("um só laço de quadros: fundo, rolagem suave, espinha e contagens dividem
   });
   await openReady(page, "/");
   await expect(page.locator("html")).toHaveAttribute("data-field", "live", { timeout: 60_000 });
-  await page.waitForTimeout(1500);
-  // Em repouso, com tudo isso vivo, ninguém abre um laço próprio.
-  const share = await page.evaluate(async () => {
-    const counter = window as unknown as { asked: number };
-    const frames = 40;
-    const from = counter.asked;
-    for (let index = 0; index < frames; index += 1) await new Promise((done) => requestAnimationFrame(done));
-    return (counter.asked - from - frames) / frames;
-  });
+  // Enquanto as partes da página ainda chegam há pedidos avulsos. Em repouso, com tudo isso vivo, ninguém abre um laço próprio.
+  const share = () =>
+    page.evaluate(async () => {
+      const counter = window as unknown as { asked: number };
+      const frames = 40;
+      const [from, begun] = [counter.asked, performance.now()];
+      for (let index = 0; index < frames; index += 1) await new Promise((done) => requestAnimationFrame(done));
+      // A cada 250ms o GSAP confere a posição da página, no máximo uma vez por quadro. Com a máquina lenta isso pesa na média.
+      const checks = Math.min((performance.now() - begun) / 250, frames);
+      return (counter.asked - from - frames - checks) / frames;
+    });
   // O GSAP pede dois por quadro: o relógio, que é o de todo mundo, e um vazio dele, contra um defeito do Safari.
-  expect(share).toBeLessThan(2.3);
+  await expect.poll(share, { timeout: process.env.CI ? 60_000 : 15_000 }).toBeLessThan(2.3);
 });
 
 test("projetos: o ponteiro segura a prova na linha apontada", async ({ page }) => {
