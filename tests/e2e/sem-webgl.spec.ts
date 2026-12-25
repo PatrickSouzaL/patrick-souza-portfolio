@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { jump, watchErrors } from "./apoio.ts";
 
-test("sem WebGL, ou com ele só pelo processador, o pôster segura a composição e nada quebra", async ({ page }, info) => {
+test("com WebGL desligado, o pôster segura a composição e nada quebra", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/");
-  expect(await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")))).toBe(info.project.name === "sem-placa");
+  expect(await page.evaluate(() => document.createElement("canvas").getContext("webgl2"))).toBeNull();
   for (const place of [".hero", ".contact"]) {
     await jump(page, place === ".hero" ? 0 : 1e6);
     await page.waitForLoadState("networkidle");

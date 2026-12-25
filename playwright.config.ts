@@ -22,8 +22,6 @@ export default defineConfig({
       use: { launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] } },
     },
     { name: "sem-webgl", testMatch: /sem-webgl/, use: { launchOptions: { args: ["--disable-gpu", "--disable-3d-apis"] } } },
-    // Máquina virtual ou acesso remoto: o WebGL existe, mas quem desenha é o processador.
-    { name: "sem-placa", testMatch: /sem-webgl/, use: { launchOptions: { args: ["--disable-gpu", "--enable-unsafe-swiftshader"] } } },
   ],
   webServer: { command: `npx next start -p ${port}`, port, reuseExistingServer: false },
 });

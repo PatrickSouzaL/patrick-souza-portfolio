@@ -64,7 +64,7 @@ const greenIn = async (page: Page, clip: { x: number; y: number; width: number; 
 
 const hero = ".hero [data-relief]";
 /** Sem placa de vídeo a cena roda a poucos quadros por segundo: tempo de sobra, e um segundo de movimento entre uma foto e outra. */
-const patience = { timeout: 40_000, intervals: [1000] };
+const patience = { timeout: 60_000, intervals: [1000] };
 
 test.beforeEach(({ page }) => withScene(page));
 
@@ -96,6 +96,30 @@ test("a cena liga, só uma roda por vez, e volta ao pôster se perder o contexto
   await expect(page.locator(hero)).toHaveAttribute("data-relief", "poster");
   await expect(page.locator(".hero canvas")).toHaveCount(0);
   await expect(page.locator(`${hero} img`)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("sem placa de vídeo, a cena por software é recusada e fica o pôster", async ({ page }) => {
+  const errors = watchErrors(page);
+  // O que o navegador faz numa máquina virtual: recusa quem pede desempenho e atende quem aceita qualquer coisa.
+  await page.addInitScript(() => {
+    type GetContext = (this: HTMLCanvasElement, type: string, options?: WebGLContextAttributes) => RenderingContext | null;
+    const real = HTMLCanvasElement.prototype.getContext as GetContext;
+    const software: GetContext = function (type, options) {
+      if (type === "webgl2") (window as unknown as { asked: number }).asked = ((window as unknown as { asked?: number }).asked ?? 0) + 1;
+      return options?.failIfMajorPerformanceCaveat ? null : real.call(this, type, options);
+    };
+    HTMLCanvasElement.prototype.getContext = software as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto("/");
+  await page.waitForFunction(() => (window as unknown as { asked?: number }).asked);
+  await expect(page.locator(hero)).toHaveAttribute("data-relief", "poster");
+  await expect(page.locator(`${hero} img`)).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  // Uma recusa basta: o fechamento nem tenta de novo.
+  await jump(page, await page.evaluate(() => document.documentElement.scrollHeight));
+  await expect(page.locator('#contato [data-relief="poster"] img')).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -228,7 +252,9 @@ test.describe("celular", () => {
     const green = () => greenIn(page, spot);
     await expect.poll(green).toBe(0);
     await page.getByRole("button", { name: "Copiar" }).tap();
-    await expect.poll(green).toBeGreaterThan(1000);
+    // A luz parte quando a cópia termina, e cada foto esconde a aba. Sem esperar o aviso, a primeira foto chegaria antes dela.
+    await expect(page.locator("#contato").getByText("Copiado")).toBeVisible();
+    await expect.poll(green, patience).toBeGreaterThan(1000);
     await expect.poll(green, patience).toBe(0);
   });
 });

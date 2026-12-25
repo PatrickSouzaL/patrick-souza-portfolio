@@ -437,7 +437,8 @@ export function createRelief({ pins: count, view, touch, onLost }: ReliefOptions
       comb(delta, drag, (COMB.radius * 2 * distance) / (shot.zoom * cssHeight));
     }
 
-    if (touch && now > awakeUntil && calm && power < 0.002 && wave === WAVE.idle) return sleep();
+    // Um quadro atrasado pode chegar depois do prazo com o pulso ainda na fila: com luz por vir, a cena não dorme.
+    if (touch && now > awakeUntil && calm && pulses.length === 0 && power < 0.002 && wave === WAVE.idle) return sleep();
 
     // Janela de um segundo e meio, com mais de 1 em cada 15 quadros atrasado. Duas seguidas baixam a resolução antes
     // de perder fluidez; uma só pode ser outro programa abrindo, e não vale perder nitidez pelo resto da visita.
