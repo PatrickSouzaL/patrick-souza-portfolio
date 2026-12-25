@@ -28,7 +28,11 @@ const JOB = 1;
 
 const signed = (points: number) => (points > 0 ? `+${points}` : String(points).replace("-", "−"));
 const pointsOf = (result: Result, dimension: Dimension) => result.lines.find((line) => line.dimension === dimension)!.points;
-const visible = (node: Element | null | undefined) => (node && node.getClientRects().length > 0 ? node : null);
+/** O elemento, se ele está na tela e abaixo do menu. */
+function visible(node: Element | null | undefined) {
+  const box = node?.getBoundingClientRect();
+  return node && box && box.width > 0 && box.bottom > 72 && box.top < innerHeight ? node : null;
+}
 
 /** Onde cada parte encosta na margem. Em tela larga a última não chega lá: vale o fim da rolagem. */
 function stops(list: HTMLElement) {
@@ -49,7 +53,8 @@ interface TrampoDemoProps {
 /**
  * O produto como brinquedo: a pessoa mexe nos critérios e nos pesos, e a nota da vaga é refeita na hora, com as regras
  * do produto. No computador a cena fica presa e a rolagem conta os três passos em volta do anel de nota, que é o fundo
- * vivo da página. No celular as três partes são um carrossel de deslizar, com a nota sempre à vista.
+ * vivo da página. No celular o anel fica logo acima das vagas, e as três partes são um carrossel de deslizar, com a nota
+ * sempre à vista na barra.
  */
 export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
   const { jobs, parts, replay, steps } = demo;
@@ -255,9 +260,15 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
     <figure ref={root} data-pointed={pointed ?? undefined} onPointerOver={point} onPointerLeave={(event) => event.pointerType === "mouse" && setPointed(null)}>
       <div ref={stage} data-lead="" data-step={step} className="demo-stage">
         <div data-warm="" className="demo-frame" onFocus={(event) => story.current?.reveal(event.target)}>
-          <h3 data-quiet="" className="demo-title display-3">
-            {title}
-          </h3>
+          <div className="demo-head">
+            <h3 data-quiet="" className="demo-title display-3">
+              {title}
+            </h3>
+            {/* No celular a pergunta fica ao lado do anel. O nome do grupo continua sendo a legenda. */}
+            <p aria-hidden="true" data-quiet="" className="demo-ask">
+              {text.choose}
+            </p>
+          </div>
           <fieldset data-quiet="" className="demo-pick">
             <legend className="mb-2 font-semibold">{text.choose}</legend>
             <div className="slider-row">
@@ -290,7 +301,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
 
           {/* O mostrador fica dentro do anel de cem pinos do fundo, que acende na mesma conta. */}
           <div className="demo-hud">
-            <div data-anchor="" className="hud-ring" style={{ "--score": `${result.score}%` } as CSSProperties}>
+            <div data-anchor={pinned ? "" : "solta"} className="hud-ring" style={{ "--score": `${result.score}%` } as CSSProperties}>
               <p aria-hidden="true" data-quiet="0.86">
                 <span data-score="" className="hud-score">
                   {result.score}

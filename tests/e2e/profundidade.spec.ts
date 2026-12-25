@@ -180,13 +180,15 @@ test("janela aberta por cima: o fundo recua, e volta quando ela fecha", async ({
   await live(page);
   await planes(page, "mouse");
   const relief = () => brightness(page, { x: 480, y: 460, width: 320, height: 220 });
+  // O véu anda com os quadros da cena, e sem placa de vídeo eles são poucos por segundo.
+  const patience = { timeout: process.env.CI ? 60_000 : 10_000 };
   await page.keyboard.press("Control+k");
   await expect(page.locator("dialog.terminal")).toBeVisible();
   await expect(page.locator("dialog.terminal")).toHaveCSS("box-shadow", /rgba?\(0, 0, 0/);
-  await expect.poll(relief).toBeLessThan(20);
+  await expect.poll(relief, patience).toBeLessThan(20);
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog.terminal")).toBeHidden();
-  await expect.poll(relief).toBeGreaterThan(34);
+  await expect.poll(relief, patience).toBeGreaterThan(34);
 });
 
 test.describe("toque", () => {

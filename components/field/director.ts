@@ -28,6 +28,9 @@ const FAST = 1.6;
 const REST = 7000;
 const LOW_BATTERY = 0.2;
 
+/** Altura do menu, em pixels, com uma folga. */
+const MENU = 64;
+
 const NOWHERE = new Float32Array();
 
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
@@ -138,7 +141,9 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   function anchorOf(frame: Element | null, view: number): Anchor | null {
     const box = frame?.getBoundingClientRect();
     if (!box?.width) return null;
-    return { x: ((box.left + box.width / 2) / innerWidth) * 2 - 1, y: 1 - ((box.top + box.height / 2) / view) * 2, size: Math.min(box.width, box.height) / view, width: box.width / innerWidth };
+    // Uma moldura solta sobe com a página: ao passar pelo menu ela larga a formação, que cresce de volta para trás da leitura.
+    const hold = frame?.getAttribute("data-anchor") === "solta" ? clamp((box.bottom + box.height * 0.8 - MENU) / (box.height * 1.8)) : undefined;
+    return { x: ((box.left + box.width / 2) / innerWidth) * 2 - 1, y: 1 - ((box.top + box.height / 2) / view) * 2, size: Math.min(box.width, box.height) / view, width: box.width / innerWidth, hold };
   }
 
   /* ---------- Quadro ---------- */

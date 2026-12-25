@@ -119,11 +119,13 @@ Pin dial(vec4 a, vec4 b, vec4 seed) {
     float radius = a.y + breath * 0.7 + knob.w * 5.0 + knob.z * 2.2 * seed.x;
     float on = 1.0 - smoothstep(knob.x - 0.004, knob.x + 0.004, share);
     float run = fract(uTime * 0.16 - a.z / 30.0 + share * 2.0);
-    pin.at = vec3(cos(angle) * radius, sin(angle) * radius, a.z * (1.0 + knob.w * 0.5));
-    pin.size = vec3(b.x, b.y, b.z);
+    // Como mostrador ele é raso, para não se torcer no canto da tela, e o aceso se separa do apagado em um relance.
+    float deep = mix(1.0, 0.36, uGauge);
+    pin.at = vec3(cos(angle) * radius, sin(angle) * radius, a.z * (1.0 + knob.w * 0.5) * deep);
+    pin.size = vec3(b.x, b.y, b.z * deep);
     pin.yaw = 0.0;
     pin.roll = angle;
-    pin.lit = on * (0.13 + 0.1 * seed.y + 0.72 * exp(-run * 6.0) + knob.z * 0.5);
+    pin.lit = on * (0.13 + 0.1 * seed.y + 0.42 * uGauge + 0.72 * exp(-run * 6.0) + knob.z * 0.5);
     // O pedaço da nota apontado na página salta para fora do anel.
     float mark = uArc.z * step(uArc.x, share) * step(share, uArc.y);
     pin.at.xy *= 1.0 + mark * 0.2;
@@ -484,6 +486,8 @@ uniform vec4 uKnob[${kinds.length}];
 uniform int uHot;
 /** O pedaço da nota em destaque: começo, fim, força e se ele tirou pontos. */
 uniform vec4 uArc;
+/** Quanto o anel da nota é um mostrador pequeno, ao lado do texto. */
+uniform float uGauge;
 uniform vec4 uPassed;
 uniform vec4 uNode[${HUBS.length}];
 uniform vec4 uTrail;

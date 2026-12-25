@@ -1,7 +1,7 @@
 import { loadPicture } from "@/lib/gl";
 import { stackEdges } from "@/lib/stack-edges";
 import { buildFormation, cloudPlane, HUBS, type Kind, kinds, PORTRAIT, portraitGrid, STRIDE, TRAIL } from "./formations";
-import { paintQuiet, QUIET, type QuietBox } from "./quiet";
+import { type LiveRing, paintQuiet, QUIET, type QuietBox } from "./quiet";
 import { type Scene, type SceneName, type Shot, scenes, type Vec3, type View, SPREAD } from "./scenes";
 import { finalFragment, groundFragment, haloFragment, pinFragment, pinVertex, screenVertex } from "./shaders";
 import { Waves } from "./waves";
@@ -697,6 +697,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   const facing = () => ({ yaw: Math.sin(turning.graph) * 0.55 + orbit.yaw, pitch: orbit.pitch });
   /** Quanto os planos da nuvem estão separados. */
   const planes = (state: { from: SceneName; views: FieldState["views"] }) => ease((state.from === "aws" ? state.views[0] : state.views[1]).open) * spread.value;
+  /** Quanto o anel da nota está em uma moldura solta, como mostrador ao lado do texto. */
+  const gaugeOf = ({ anchor, open }: View) => (anchor?.hold === undefined ? 0 : ease(open) * ease(anchor.hold));
   let opened = 0;
 
   function knobs(state: FieldState, at: Program["at"]) {
@@ -705,6 +707,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     set("terrain", born < 0 ? 0 : clamp(born / BOOT_SECONDS), launched < 0 ? 0 : launched / LAUNCH_SECONDS, 1);
     set("strata", focus[0].value, focus[1].value, focus[2].value, turning.sheet);
     set("dial", score.value, turning.facts, flash.score, ease(view("trampo").open));
+    gl.uniform1f(at("uGauge"), gaugeOf(view("trampo")));
     set("gates", turning.flow, tall ? 1 : lerp(1, SPREAD, ease(view("lancaqi").open)), refused.power, refused.gate);
     set("platter", turning.spin, turning.beam, seek.value, beam.value + Math.min(scanning, 1) * 0.6);
     set("cloud", down.value, zone, turning.traffic, (opened = planes(state)));
@@ -717,7 +720,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   /** O enquadramento de uma cena. Com a peça na tela, a formação se encaixa na moldura que a página reservou para ela. */
   function dock(scene: Scene, view: View): Shot {
     const shot = scene.shot(view, tall);
-    const share = ease(view.open);
+    const share = ease(view.open) * ease(view.anchor?.hold ?? 1);
     if (!view.anchor || !(scene.radius || scene.reach) || share === 0) return shot;
     const { x, y, size, width } = view.anchor;
     const way = sub(shot.target, shot.eye);
@@ -834,7 +837,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       smear(far[0], far[1], 0, 1.6, 0);
     }
 
-    paintMask(state.quiet);
+    paintMask(state);
     const { wave, split } = strain(state, seconds);
     const final = programs.final;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -882,11 +885,24 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     return out;
   }
 
-  function paintMask(boxes: readonly QuietBox[]) {
-    const key = boxes.map((box) => `${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.right)},${Math.round(box.bottom)}`).join(";");
+  /** O mostrador em uma moldura solta: ele divide a tela com o texto, e a máscara de leitura não pode cobri-lo. */
+  function ringOf({ from, to, mix, views }: FieldState): LiveRing | null {
+    const first = scenes[from].kind === "dial";
+    if (!first && scenes[to].kind !== "dial") return null;
+    const view = views[first ? 0 : 1];
+    const strength = gaugeOf(view) * (first ? 1 - mix : mix);
+    if (!view.anchor || strength === 0) return null;
+    const { x, y, size } = view.anchor;
+    return { x: (x + 1) * 0.5 * cssWidth, y: (1 - y) * 0.5 * cssHeight, radius: (size * cssHeight) / 2, strength };
+  }
+
+  function paintMask(state: FieldState) {
+    const boxes = state.quiet;
+    const ring = ringOf(state);
+    const key = [...boxes.map(({ left, top, right, bottom }) => [left, top, right, bottom]), ring ? [ring.x, ring.y, ring.radius, ring.strength * 50] : []].map((sides) => sides.map(Math.round).join()).join(";");
     if (key === quietKey) return;
     quietKey = key;
-    paintQuiet(quietPixels, boxes, cssWidth, cssHeight);
+    paintQuiet(quietPixels, boxes, cssWidth, cssHeight, ring);
     bind("quiet", gl.TEXTURE_2D, quietTexture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, QUIET.columns, QUIET.rows, gl.RED, gl.UNSIGNED_BYTE, quietPixels);
   }

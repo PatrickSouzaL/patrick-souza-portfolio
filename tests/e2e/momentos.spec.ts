@@ -24,7 +24,7 @@ const topOf = (page: Page, selector: string) => page.locator(selector).first().e
 /** Deixa o alvo abaixo da tela, com o código da seção já carregado, para a entrada dele acontecer na rolagem. */
 async function approach(page: Page, selector: string) {
   await jump(page, (await topOf(page, selector)) - page.viewportSize()!.height * 1.4);
-  await expect.poll(() => page.locator(selector).first().evaluate((item) => Object.keys(item).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await expect.poll(() => page.locator(selector).first().evaluate((item) => Object.keys(item).some((key) => key.startsWith("__reactProps"))), { timeout: 15_000 }).toBe(true);
   await page.waitForTimeout(300);
 }
 

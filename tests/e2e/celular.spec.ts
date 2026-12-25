@@ -113,6 +113,31 @@ test.describe("toque", () => {
     expect((await bar.boundingBox())!.y).toBeLessThan(72);
   });
 
+  test("Trampo.app: o anel da nota, as vagas e a barra dividem a mesma tela, e nenhum texto entra no anel", async ({ page }) => {
+    await openReady(page, "/");
+    const section = page.locator("#trampo-app");
+    const ring = section.locator(".hud-ring");
+    await settled(section.getByRole("radio").first());
+    await jump(page, await section.locator(".demo-head").evaluate((item) => item.getBoundingClientRect().top + scrollY - 130));
+    for (const job of demoJobs) {
+      await section.locator("label", { hasText: job.label }).tap();
+      await expect(ring.locator("[data-score]")).toHaveText(String(job.score));
+      for (const piece of [ring, section.locator(".demo-bar"), section.locator('[data-criterion="model"]')]) await expect(piece).toBeInViewport({ ratio: 1 });
+    }
+    const { left, bottom } = await ring.evaluate((item) => item.getBoundingClientRect().toJSON());
+    for (const text of [".demo-title", ".demo-ask"]) {
+      const right = await section.locator(text).evaluate((item) => {
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        return range.getBoundingClientRect().right;
+      });
+      expect(right, text).toBeLessThan(left);
+    }
+    expect((await section.locator(".demo-pick .choice").first().boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
+    // A pergunta visível é a mesma que dá nome ao grupo para o leitor de tela.
+    await expect(section.getByRole("group", { name: ui.demo.choose })).toHaveCount(1);
+  });
+
   test("acordeões: fechados na chegada, abertos no toque", async ({ page }) => {
     await openReady(page, "/");
     await walk(page);

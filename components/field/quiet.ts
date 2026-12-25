@@ -7,15 +7,26 @@ export interface QuietBox {
   strength: number;
 }
 
+/** Um anel da cena que a página põe ao lado do texto: nele o fundo fica inteiro, e só o miolo, onde está o número, se apaga. */
+export interface LiveRing {
+  x: number;
+  y: number;
+  radius: number;
+  /** Quanto o anel já está no lugar, de 0 a 1. */
+  strength: number;
+}
+
 export const QUIET = { columns: 72, rows: 44 } as const;
 /** Distância em que o fundo volta ao brilho inteiro, em fração da altura da tela. */
 const SOFT = 0.085;
+/** Onde o anel começa e termina, em fração do raio, e a distância em que a máscara volta, em pixels. */
+const RING = { inner: 0.68, outer: 1.05, soft: 12 } as const;
 
 /**
  * Máscara de leitura: uma imagem pequena da tela em que cada bloco de texto é uma mancha. O fundo é apagado conforme
  * ela, então a cena pode ser intensa nas margens e nos vazios sem nunca disputar com uma palavra.
  */
-export function paintQuiet(target: Uint8Array, boxes: readonly QuietBox[], width: number, height: number) {
+export function paintQuiet(target: Uint8Array, boxes: readonly QuietBox[], width: number, height: number, ring: LiveRing | null = null) {
   target.fill(0);
   const { columns, rows } = QUIET;
   const reach = Math.max(height * SOFT, 40);
@@ -38,6 +49,17 @@ export function paintQuiet(target: Uint8Array, boxes: readonly QuietBox[], width
         const at = (rows - 1 - row) * columns + column;
         if (value > target[at]!) target[at] = value;
       }
+    }
+  }
+  if (!ring || ring.strength <= 0) return;
+  const { x: middle, y: centre, radius, strength } = ring;
+  for (let row = 0; row < rows; row += 1) {
+    const down = (row + 0.5) * cellY - centre;
+    if (Math.abs(down) > radius * RING.outer + RING.soft) continue;
+    for (let column = 0; column < columns; column += 1) {
+      const away = Math.hypot((column + 0.5) * cellX - middle, down);
+      const off = Math.max(radius * RING.inner - away, away - radius * RING.outer, 0) / RING.soft;
+      if (off < 1) target[(rows - 1 - row) * columns + column]! *= 1 - (1 - off) * strength;
     }
   }
 }

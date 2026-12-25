@@ -25,6 +25,8 @@ export interface Anchor {
   /** O menor dos dois lados, em fração da altura da tela. */
   size: number;
   width: number;
+  /** Só em moldura solta, que sobe com a página: quanto ela ainda segura a formação, de 0 a 1. */
+  hold?: number;
 }
 
 /** Onde a leitura está em uma seção. Tudo de 0 a 1. */

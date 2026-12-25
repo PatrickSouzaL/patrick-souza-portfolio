@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PHONE_SHARE, totalTests } from "../../content/suites.ts";
-import { center, hideTab, jump, openReady, phone, settled, watchErrors, withScene } from "./apoio.ts";
+import { brightness, center, hideTab, jump, openReady, phone, settled, watchErrors, withScene } from "./apoio.ts";
 
 type Counted = Window & { draws: number; pins: number; pairs: Set<unknown> };
 
@@ -137,9 +137,12 @@ async function weakest(page: Page) {
       const text = walker.currentNode.textContent!.trim();
       const element = walker.currentNode.parentElement!;
       if (text.length < 2 || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || element.closest(".sr-only, [aria-hidden=true], .trampo-ui, .slab, [disabled]")) continue;
-      // Peça chegando ou saindo de cena ainda não é para ler.
+      // Peça chegando ou saindo de cena ainda não é para ler, e a recortada é só do leitor de tela.
       let shown = 1;
-      for (let node: Element | null = element; node; node = node.parentElement) shown *= Number(getComputedStyle(node).opacity);
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const { opacity, clipPath } = getComputedStyle(node);
+        shown *= clipPath === "inset(50%)" ? 0 : Number(opacity);
+      }
       if (shown < 0.95) continue;
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
@@ -235,5 +238,19 @@ test.describe("celular", () => {
     await expect.poll(() => lit(page), { timeout: 40_000, intervals: [400] }).toBeLessThan(totalTests * 0.12);
     await page.touchscreen.tap(200, 400);
     await expect.poll(() => lit(page), { timeout: 40_000, intervals: [60] }).toBeGreaterThan(totalTests * 0.2);
+  });
+
+  test("Trampo.app: o anel da nota acende até a nota, sem o texto ao lado o apagar", async ({ page }) => {
+    await openReady(page, "/");
+    await live(page);
+    await settled(page.locator("#trampo-app").getByRole("radio").first());
+    await jump(page, await page.locator(".demo-head").evaluate((item) => item.getBoundingClientRect().top + scrollY - 130));
+    // O lado esquerdo do anel, colado no texto: uma nota de 94 passa por ele, e uma de 7 não chega lá.
+    const box = (await page.locator(".hud-ring").boundingBox())!;
+    const side = () => brightness(page, { x: box.x + box.width * 0.02, y: box.y + box.height * 0.36, width: box.width * 0.12, height: box.height * 0.28 });
+    const patience = { timeout: process.env.CI ? 90_000 : 15_000 };
+    await expect.poll(side, patience).toBeGreaterThan(92);
+    await page.locator(".demo-pick label").last().tap();
+    await expect.poll(side, patience).toBeLessThan(80);
   });
 });

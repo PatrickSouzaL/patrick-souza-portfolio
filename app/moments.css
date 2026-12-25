@@ -294,7 +294,7 @@
   }
 
   /* Enquanto a cena não chega à tela, a nota espera apagada. O texto da página continua sendo o final. */
-  [data-signature="armada"] [data-score] {
+  [data-signature="armada"] :is([data-score], .hud-ring > p) {
     opacity: 0;
   }
 
@@ -318,9 +318,105 @@
   .demo-title {
     margin-bottom: 0.75rem;
   }
+  .demo-ask,
   .demo-hud,
   .demo-rail {
     display: none;
+  }
+  .hud-ring {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    aspect-ratio: 1;
+    text-align: center;
+
+    /* Sem a cena, o anel é desenhado aqui: um traço por ponto, aceso até a nota. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      display: none;
+      border-radius: 999px;
+      background: conic-gradient(in srgb, var(--accent) var(--score), color-mix(in srgb, var(--color-ink) 26%, transparent) 0);
+      mask-image: radial-gradient(closest-side, transparent 86%, #000 86.5% 99%, transparent), repeating-conic-gradient(in srgb, #000 0 2.2deg, transparent 2.2deg 3.6deg);
+      mask-composite: intersect;
+    }
+    [data-field="still"] &::before {
+      display: block;
+    }
+    @media (scripting: none) {
+      &::before {
+        display: block;
+      }
+    }
+  }
+  .hud-score {
+    display: block;
+    min-width: 2ch;
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-weight: 700;
+    font-size: calc(var(--ring) * 0.33);
+    line-height: 1;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Onde as três partes são um carrossel, o anel fica ao lado do título, logo acima das vagas: escolher uma o remonta à
+   * vista. Quando ele sai pelo alto da tela, o fundo o devolve para trás da leitura, e a nota segue na barra.
+   */
+  @media (width < 80rem) {
+    .demo-frame {
+      --ring: min(clamp(8.25rem, 42vw, 12rem), 46svh);
+      position: relative;
+    }
+    .demo-head {
+      display: grid;
+      align-content: center;
+      gap: 0.5rem;
+      min-height: var(--ring);
+      margin-bottom: 0.75rem;
+      padding-right: calc(var(--ring) + 0.75rem);
+    }
+    .demo-title {
+      margin: 0;
+    }
+    .demo-ask {
+      display: block;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+    .demo-pick > legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .demo-hud {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: block;
+      width: var(--ring);
+      pointer-events: none;
+    }
+    .hud-tools,
+    .hud-verdict {
+      display: none;
+    }
+  }
+  /* Janela de computador mais estreita: as vagas cabem ao lado do anel. */
+  @media (64rem <= width < 80rem) {
+    .demo-head {
+      min-height: calc(var(--ring) - 4rem);
+    }
+    .demo-pick {
+      margin-right: calc(var(--ring) + 2rem);
+    }
   }
   .demo-reset:not(:empty) {
     margin-top: 0.75rem;
@@ -411,6 +507,9 @@
       height: calc(100svh - var(--header) - var(--status));
       padding-block: 1.25rem 1rem;
     }
+    .demo-head {
+      display: contents;
+    }
     .demo-title {
       align-self: end;
       width: fit-content;
@@ -428,34 +527,10 @@
       place-items: center;
     }
     .hud-ring {
-      position: relative;
-      display: grid;
-      place-content: center;
-      justify-items: center;
       width: min(100%, 25rem, 58svh);
-      aspect-ratio: 1;
-      text-align: center;
-
-      /* Sem a cena, o anel é desenhado aqui: um traço por ponto, aceso até a nota. */
-      [data-field="still"] &::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: 999px;
-        background: conic-gradient(in srgb, var(--accent) var(--score), color-mix(in srgb, var(--color-ink) 26%, transparent) 0);
-        mask-image: radial-gradient(closest-side, transparent 86%, #000 86.5% 99%, transparent), repeating-conic-gradient(in srgb, #000 0 2.2deg, transparent 2.2deg 3.6deg);
-        mask-composite: intersect;
-      }
     }
     .hud-score {
-      display: block;
-      min-width: 2ch;
-      font-family: var(--font-jetbrains), ui-monospace, monospace;
-      font-weight: 700;
       font-size: clamp(5rem, 8.4vw, 8rem);
-      line-height: 1;
-      letter-spacing: -0.06em;
-      font-variant-numeric: tabular-nums;
     }
     .hud-tools {
       position: absolute;

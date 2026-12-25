@@ -53,7 +53,8 @@ test("em inglês não sobra texto de interface em português, nem para o leitor 
     const texts = await page.evaluate(() => {
       const found: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest("script, style")) found.push(walker.currentNode.textContent!);
+      // O título que está entrando é repartido em palavras, e o texto inteiro dele fica no `aria-label`, lido logo abaixo.
+      while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest("script, style, .title-line")) found.push(walker.currentNode.textContent!);
       for (const item of document.querySelectorAll("[aria-label], [alt], [title]")) {
         for (const name of ["aria-label", "alt", "title"]) found.push(item.getAttribute(name) ?? "");
       }
