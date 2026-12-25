@@ -1,0 +1,121 @@
+/*
+ * Cores reais da interface do Trampo.app, para a prévia parecer o produto e não o portfólio.
+ * Valem só dentro de `.trampo-ui`. Nenhum outro componente usa estes tons.
+ */
+.trampo-ui {
+  --ui-text: #111827;
+  --ui-muted: #4b5563;
+  --ui-page: #f6f7fb;
+  --ui-card: #ffffff;
+  --ui-line: #e5e7eb;
+  --ui-brand: #4338ca;
+  --ui-good: #166534;
+  --ui-good-soft: #f0fdf4;
+  --ui-warn: #92400e;
+  --ui-warn-bar: #d97706;
+  --ui-bad: #b91c1c;
+  --ui-bad-soft: #fef2f2;
+  --ui-neutral: #374151;
+  --ui-neutral-soft: #f3f4f6;
+
+  background: var(--ui-page);
+  color: var(--ui-text);
+  color-scheme: light;
+  border-radius: 12px;
+}
+.trampo-ui .ui-card {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+.trampo-ui .ui-muted {
+  color: var(--ui-muted);
+}
+.trampo-ui .ui-logo {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 8px;
+  background: var(--ui-brand);
+  color: #ffffff;
+}
+.trampo-ui .ui-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.875rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.trampo-ui [data-tone="otimo"] {
+  background: var(--ui-good-soft);
+  color: var(--ui-good);
+}
+.trampo-ui [data-tone="neutro"] {
+  background: var(--ui-neutral-soft);
+  color: var(--ui-neutral);
+}
+.trampo-ui [data-tone="alerta"] {
+  background: var(--ui-bad-soft);
+  color: var(--ui-bad);
+}
+.trampo-ui .ui-gauge {
+  --ui-level: var(--ui-good);
+  position: relative;
+}
+.trampo-ui .ui-gauge[data-level="neutro"] {
+  --ui-level: var(--ui-warn-bar);
+}
+.trampo-ui .ui-gauge[data-level="alerta"] {
+  --ui-level: var(--ui-bad);
+}
+.trampo-ui .ui-meter {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-line);
+  transition: opacity var(--t-micro) var(--ease-out);
+}
+.trampo-ui .ui-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--ui-level);
+  transform-origin: left;
+}
+/* O pedaço da nota que veio do critério apontado: mais alto que a barra, que recua para ele aparecer. */
+.trampo-ui .ui-segment {
+  position: absolute;
+  inset-block: -0.25rem;
+  border-radius: 3px;
+  background: var(--ui-level);
+  opacity: 0;
+  transition: opacity var(--t-micro) var(--ease-out);
+}
+.trampo-ui .ui-segment[data-loss="true"] {
+  background: var(--ui-bad);
+}
+.trampo-ui .ui-segment[data-on="true"] {
+  opacity: 1;
+}
+[data-pointed] .trampo-ui .ui-meter {
+  opacity: 0.35;
+}
+.trampo-ui .ui-row {
+  position: relative;
+  isolation: isolate;
+}
+.trampo-ui .ui-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--ui-line);
+  opacity: 0;
+  transition: opacity var(--t-micro) var(--ease-out);
+}
+.trampo-ui .ui-row[data-peek="true"]::before {
+  opacity: 1;
+}

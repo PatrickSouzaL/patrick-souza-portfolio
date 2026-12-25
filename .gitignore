@@ -1,0 +1,28 @@
+# --- Material privado: nunca versionar -------------------------------------
+# inbox/  = curriculo, certificados e notas brutas (telefone, e-mail, codigos)
+# /assets = originais com metadados; so versoes limpas vao para public/assets/
+/inbox/
+/assets/
+
+# --- Segredos e configuracao local -----------------------------------------
+.env*
+!.env.example
+.vercel/
+*.pem
+*.key
+
+# --- Build e dependencias ---------------------------------------------------
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+# --- Sistema e logs ---------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

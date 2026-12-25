@@ -1,0 +1,725 @@
+/*
+ * Vida ambiente: o que se mexe enquanto a pessoa lê. Regras da casa:
+ * - o maestro (`lib/ambient.ts`) dá a vez a uma cena por tela, com `data-live`. Todo laço nasce dentro desse atributo;
+ * - a camada `.ambient` é enfeite: apagada em repouso, sem script, no papel e com movimento reduzido. O que informa
+ *   alguma coisa está sempre no HTML, completo e parado;
+ * - só `transform`, `translate`, `scale` e `opacity`, para o navegador mover sem refazer a página.
+ */
+@layer components {
+  .ambient {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-reveal) var(--ease-out);
+  }
+  [data-live="sim"] .ambient {
+    opacity: 1;
+  }
+
+  /* Ponto de luz com halo. O desenho é um degradê: filtro ou sombra em algo que se move custaria caro. */
+  .spark {
+    --size: 1.5rem;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2);
+    background: radial-gradient(
+      closest-side,
+      var(--accent) 0 16%,
+      color-mix(in srgb, var(--accent) 34%, transparent) 24%,
+      transparent 78%
+    );
+    opacity: 0;
+  }
+
+  /* ---------- 01 Projetos: a barra conta o tempo da prova e passa a vez ---------- */
+
+  .turn-bar {
+    position: absolute;
+    inset: auto 0 0 2rem;
+    height: 2px;
+    overflow: clip;
+    pointer-events: none;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: color-mix(in srgb, var(--color-ink) 62%, transparent);
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+    @media (min-width: 64rem) {
+      left: 2.75rem;
+    }
+  }
+  /* Quem está com a vez fica um pouco mais claro na lista. */
+  [data-live="sim"][data-turn="0"] li:nth-child(1) > .row-light,
+  [data-live="sim"][data-turn="1"] li:nth-child(2) > .row-light,
+  [data-live="sim"][data-turn="2"] li:nth-child(3) > .row-light {
+    --lit: 0.6;
+  }
+  /* No celular a prova é o selo ao lado do nome: na vez dele, a moldura clareia. */
+  .tile {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border: 1px solid color-mix(in srgb, var(--color-ink) 62%, transparent);
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity var(--t-reveal) var(--ease-out);
+    }
+  }
+  [data-live="sim"][data-turn="0"] li:nth-child(1) .tile::after,
+  [data-live="sim"][data-turn="1"] li:nth-child(2) .tile::after,
+  [data-live="sim"][data-turn="2"] li:nth-child(3) .tile::after {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live="sim"][data-held="false"][data-turn="0"] li:nth-child(1) .turn-bar::before,
+    [data-live="sim"][data-held="false"][data-turn="1"] li:nth-child(2) .turn-bar::before,
+    [data-live="sim"][data-held="false"][data-turn="2"] li:nth-child(3) .turn-bar::before {
+      animation: revezar 4s linear;
+    }
+  }
+
+  /* ---------- 02 Trampo.app: os fatos saem da vaga e entram na nota ---------- */
+
+  /* Começa 2rem dentro da página da vaga e cobre o vão até o número da nota. As medidas verticais vêm do script. */
+  .fact-wires {
+    --ciclo: 6.5s;
+    inset: -1rem auto -1rem -4.25rem;
+    width: 8rem;
+    overflow: clip;
+
+    & path {
+      fill: none;
+      stroke: color-mix(in srgb, var(--accent) 34%, transparent);
+    }
+    @media (width < 80rem) {
+      display: none;
+    }
+  }
+  .fact {
+    --size: 1.375rem;
+  }
+  .fact-port {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem;
+    border-radius: 999px;
+    background: var(--accent);
+    translate: 68px var(--ate);
+  }
+  /* No celular as partes viram abas, e quem viaja é um ponto só, pela borda da barra: da aba Vaga à aba Nota. */
+  .bar-wire {
+    inset: 0 0 -0.75rem;
+    overflow: clip;
+
+    @media (min-width: 80rem) {
+      display: none;
+    }
+  }
+  .bar-run {
+    position: absolute;
+    /* Só a largura das três abas: cada uma vale um terço, e o ponto anda em porcentagem. */
+    inset: auto 3.5rem 0.75rem 0.375rem;
+    height: 0;
+    opacity: 0;
+
+    /* O rastro, em cima da borda da barra. */
+    &::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      right: 100%;
+      width: 5rem;
+      height: 2px;
+      background: linear-gradient(to right, transparent, var(--accent));
+    }
+    & > .spark {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live] .fact {
+      animation: fato var(--ciclo) linear calc(var(--vez) * var(--ciclo) / var(--total)) infinite backwards;
+    }
+    [data-live] .fact-port {
+      animation: porta calc(var(--ciclo) / var(--total)) var(--ease-out) calc(var(--ciclo) * 0.33) infinite;
+    }
+    @media (width < 80rem) {
+      [data-live]:not([data-slide="2"]) .bar-run {
+        animation: levar 5s linear infinite;
+      }
+      /* Na aba da nota não há mouse para apontar: as linhas da conta se destacam sozinhas, uma por vez. */
+      [data-live][data-slide="2"]:not([data-pointed]) .ui-meter {
+        opacity: 0.35;
+      }
+      [data-live][data-slide="2"]:not([data-pointed]) :is(.ui-segment, .ui-row::before) {
+        animation: destacar calc(var(--total) * 1.8s) linear calc(var(--ordem) * 1.8s) infinite backwards;
+      }
+    }
+  }
+
+  /* ---------- 03 LançaQi: o pulso para em cada camada, e ela responde com um halo ---------- */
+
+  .approval {
+    --ciclo: 7s;
+    /* A assinatura da seção corre antes do primeiro laço. */
+    --espera: 1.4s;
+
+    @media (min-width: 64rem) {
+      --ciclo: 6s;
+    }
+  }
+  .flow-halo {
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--accent);
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live] .flow-loop {
+      animation: laco-y var(--ciclo) var(--ease-out) var(--espera) infinite backwards;
+
+      @media (min-width: 64rem) {
+        animation-name: laco-x;
+      }
+    }
+    [data-live] .flow-halo {
+      animation: halo var(--ciclo) var(--ease-out) calc(var(--espera) + var(--passo) * 0.18 * var(--ciclo)) infinite backwards;
+    }
+  }
+
+  /* ---------- 04 Disco: a varredura passa, e cada pasta respira quando ela chega ---------- */
+
+  .folder-map {
+    --ciclo: 8s;
+    /* Quanto do ciclo a linha leva para atravessar. O resto é pausa. */
+    --travessia: 0.34;
+  }
+  .map-scan,
+  .list-scan {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+
+    /* A linha e o rastro dela ficam antes do começo: quem anda é a peça inteira, de ponta a ponta. */
+    &::before {
+      content: "";
+      position: absolute;
+    }
+  }
+  .map-scan::before {
+    inset: 0 100% 0 auto;
+    width: 9rem;
+    border-right: 2px solid var(--accent);
+    background: linear-gradient(to left, color-mix(in srgb, var(--accent) 24%, transparent), transparent);
+  }
+  .list-scan::before {
+    inset: auto 0 100%;
+    height: 6rem;
+    border-bottom: 2px solid var(--accent);
+    background: linear-gradient(to top, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+  }
+  .folder-cells::after,
+  .folder-share::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .folder-share {
+    position: relative;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live] .map-scan {
+      animation: varrer-x var(--ciclo) linear infinite;
+    }
+    [data-live] .list-scan {
+      animation: varrer-y var(--ciclo) linear infinite;
+    }
+    [data-live] :is(.folder-cells, .folder-cells::after, .folder-share::after) {
+      animation-duration: var(--ciclo);
+      animation-timing-function: var(--ease-out);
+      animation-iteration-count: infinite;
+      animation-delay: calc(var(--centro) * var(--travessia) * var(--ciclo) - 0.2s);
+      animation-fill-mode: backwards;
+    }
+    @media (min-width: 64rem) {
+      [data-live] .folder-cells {
+        animation-name: respirar;
+      }
+      [data-live] .folder-cells::after {
+        animation-name: clarear;
+      }
+    }
+    @media (width < 64rem) {
+      [data-live] .folder-share::after {
+        animation-name: clarear;
+      }
+    }
+  }
+
+  /* ---------- 06 Stack: o que está em produção pulsa ---------- */
+
+  .level[data-level="producao"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-top: -0.3125rem;
+    border-radius: 999px;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live] .level[data-level="producao"]::after {
+      animation: pulsar 3.6s var(--ease-out) calc(var(--ordem) * 0.22s) infinite backwards;
+    }
+  }
+
+  /* ---------- 07 Sobre: a luz desce pelo fio, só até onde a leitura chegou ---------- */
+
+  .timeline {
+    /* Distância entre uma luz e a próxima. O laço anda exatamente isso, e por isso não tem emenda. */
+    --passo-luz: 26rem;
+
+    &::before {
+      content: "";
+      position: absolute;
+      /* Acima do fio aceso e abaixo da capa, que é desenhada depois: o trecho ainda apagado esconde a luz. */
+      z-index: 1;
+      inset: calc(var(--passo-luz) * -1) auto 0 0.0625rem;
+      width: 0.6875rem;
+      background:
+        linear-gradient(to bottom, transparent 72%, color-mix(in srgb, var(--accent) 40%, #fff)) center / 2px var(--passo-luz) repeat-y,
+        radial-gradient(0.34375rem 3.25rem at 50% calc(100% - 3.25rem), color-mix(in srgb, var(--accent) 46%, transparent), transparent) center / 100%
+          var(--passo-luz) repeat-y;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--t-reveal) var(--ease-out);
+    }
+    &[data-live="sim"]::before {
+      opacity: 1;
+    }
+    /* O fio termina no último nó, e a luz também. */
+    & > li:last-child::before {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset: calc(var(--knot) + 0.40625rem) auto -0.5rem 0;
+      width: 0.8125rem;
+      background: url("/assets/grao.png") 0 0 / var(--grain) var(--color-obsidian-950);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .timeline[data-live]::before {
+      animation: descer 3.6s linear infinite;
+    }
+  }
+
+  /* ---------- 05 AWS: rede ao fundo ---------- */
+
+  .net {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  [data-far] .net {
+    display: none;
+  }
+  .net-pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    max-height: 100%;
+    overflow: clip;
+  }
+  .net-map {
+    --ciclo: 11s;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1600px;
+    height: 900px;
+    margin: -450px 0 0 -800px;
+
+    & > svg {
+      display: block;
+      fill: none;
+      stroke: color-mix(in srgb, var(--color-ink) 5.5%, transparent);
+    }
+    @media (min-width: 64rem) {
+      --ciclo: 9s;
+    }
+  }
+  .net-names {
+    stroke: none;
+    fill: color-mix(in srgb, var(--color-ink) 9%, transparent);
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-size: 15px;
+  }
+  .net-node {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    margin: -13px;
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    opacity: 0;
+  }
+  .net-packet {
+    --size: 1.875rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-live] .net-node {
+      animation: rede-no var(--ciclo) linear calc(var(--quando) * var(--ciclo)) infinite backwards;
+    }
+    [data-live] .net-packet {
+      animation: var(--ciclo) linear infinite;
+
+      &[data-route="a"] {
+        animation-name: rede-a;
+      }
+      &[data-route="b"] {
+        animation-name: rede-b;
+      }
+      &[data-route="c"] {
+        animation-name: rede-c;
+      }
+      &[data-route="d"] {
+        animation-name: rede-d;
+      }
+    }
+  }
+}
+
+@keyframes revezar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes fato {
+  0% {
+    opacity: 0;
+    translate: 14px var(--de);
+  }
+  4% {
+    opacity: 1;
+  }
+  9% {
+    translate: 50px var(--de);
+  }
+  33% {
+    translate: 50px var(--ate);
+  }
+  42% {
+    opacity: 1;
+    translate: 90px var(--ate);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    translate: 96px var(--ate);
+  }
+}
+@keyframes porta {
+  0% {
+    scale: 1.9;
+  }
+  60%,
+  100% {
+    scale: 1;
+  }
+}
+@keyframes levar {
+  0% {
+    opacity: 0;
+    transform: translateX(38%);
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(83.33%);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateX(83.33%);
+  }
+}
+/* Uma linha da conta por vez: as nove dividem o ciclo. */
+@keyframes destacar {
+  0% {
+    opacity: 0;
+  }
+  1.5%,
+  10% {
+    opacity: 1;
+  }
+  12%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A ponta da luz chega a cada nó em 18, 36 e 54% do ciclo. */
+@keyframes laco-x {
+  0% {
+    opacity: 0;
+    transform: translateX(-14rem);
+  }
+  1% {
+    opacity: 1;
+  }
+  18% {
+    transform: translateX(calc(33.33% - 14rem));
+  }
+  36% {
+    transform: translateX(calc(66.67% - 14rem));
+  }
+  54% {
+    opacity: 1;
+    transform: translateX(calc(100% - 14rem));
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(100% - 14rem));
+  }
+}
+@keyframes laco-y {
+  0% {
+    opacity: 0;
+    transform: translateY(-5rem);
+  }
+  1% {
+    opacity: 1;
+  }
+  18% {
+    transform: translateY(calc(33.33% - 5rem));
+  }
+  36% {
+    transform: translateY(calc(66.67% - 5rem));
+  }
+  54% {
+    opacity: 1;
+    transform: translateY(calc(100% - 5rem));
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateY(calc(100% - 5rem));
+  }
+}
+@keyframes halo {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  2% {
+    opacity: 0.9;
+  }
+  20%,
+  100% {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+@keyframes pulsar {
+  0% {
+    opacity: 0.6;
+    transform: none;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@keyframes descer {
+  to {
+    transform: translateY(var(--passo-luz));
+  }
+}
+@keyframes varrer-x {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  2%,
+  31% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+@keyframes varrer-y {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  2%,
+  31% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes respirar {
+  0%,
+  20%,
+  100% {
+    transform: none;
+  }
+  5% {
+    transform: scale(0.965);
+  }
+}
+@keyframes clarear {
+  0%,
+  22%,
+  100% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+}
+
+/* A mesma velocidade em todos os trechos: cada ponto do caminho fica na fração do ciclo que a distância pede. */
+@keyframes rede-a {
+  0% {
+    opacity: 0;
+    translate: 800px 0;
+  }
+  3% {
+    opacity: 0.75;
+  }
+  8.6% {
+    translate: 800px 135px;
+  }
+  16.3% {
+    translate: 680px 135px;
+  }
+  25.9% {
+    translate: 680px 285px;
+  }
+  46% {
+    opacity: 0.75;
+    translate: 680px 600px;
+  }
+  49%,
+  100% {
+    opacity: 0;
+    translate: 680px 600px;
+  }
+}
+@keyframes rede-b {
+  0%,
+  48% {
+    opacity: 0;
+    translate: 680px 600px;
+  }
+  51% {
+    opacity: 0.75;
+    translate: 700px 600px;
+  }
+  65% {
+    opacity: 0.75;
+    translate: 920px 600px;
+  }
+  68%,
+  100% {
+    opacity: 0;
+    translate: 920px 600px;
+  }
+}
+@keyframes rede-c {
+  0%,
+  30% {
+    opacity: 0;
+    translate: 800px 135px;
+  }
+  33% {
+    opacity: 0.75;
+  }
+  50.4% {
+    translate: 1120px 135px;
+  }
+  80% {
+    opacity: 0.75;
+    translate: 1120px 600px;
+  }
+  83%,
+  100% {
+    opacity: 0;
+    translate: 1120px 600px;
+  }
+}
+@keyframes rede-d {
+  0%,
+  36% {
+    opacity: 0;
+    translate: 800px 135px;
+  }
+  39% {
+    opacity: 0.75;
+  }
+  67.9% {
+    translate: 300px 135px;
+  }
+  97.6% {
+    opacity: 0.75;
+    translate: 300px 600px;
+  }
+  100% {
+    opacity: 0;
+    translate: 300px 600px;
+  }
+}
+@keyframes rede-no {
+  0% {
+    opacity: 0;
+  }
+  1.5% {
+    opacity: 0.85;
+  }
+  16%,
+  100% {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "portfolio-patrick-souza",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portfólio de Patrick Souza: infraestrutura, cloud e automação.",
+  "author": "Patrick Souza",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/csp-hashes.mjs",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test \"tests/unit/*.test.ts\"",
+    "test:lab": "pwsh -NoProfile -File tests/lab/lab.tests.ps1 pt && pwsh -NoProfile -File tests/lab/lab.tests.ps1 en",
+    "test:e2e": "playwright test",
+    "higiene": "node scripts/higiene.mjs",
+    "poster": "node scripts/poster.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "shiki": "4.8.2"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3"
+  }
+}
