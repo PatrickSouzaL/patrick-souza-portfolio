@@ -13,6 +13,8 @@ for (const [name, options] of sizes) {
     test.use(options);
 
     test("barra de estado: a seção da vez como serviço, a situação e a hora de Belo Horizonte, que anda", async ({ page }) => {
+      // Sem placa de vídeo o site troca a cena pela foto, e a barra passa a dizer que está em modo calmo.
+      await withScene(page);
       await openReady(page, "/");
       const bar = page.getByRole("complementary", { name: ui.system.label });
       await expect(bar).toBeInViewport({ ratio: 1 });

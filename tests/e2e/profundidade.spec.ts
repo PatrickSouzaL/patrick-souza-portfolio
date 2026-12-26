@@ -217,6 +217,15 @@ test.describe("toque", () => {
     expect(held).toEqual([]);
   });
 
+  const leaning = ["aws", "stack", "contato"];
+  /** Passa pelas três cenas do sensor, como quem rola: é chegar perto que traz o código de cada uma, e o botão com ele. */
+  async function meetSensor(page: Page, name: string) {
+    for (const id of leaning) {
+      await center(page, `#${id}`);
+      await expect(page.locator(`#${id}`).getByRole("button", { name })).toHaveCount(1);
+    }
+  }
+
   test("inclinar o aparelho: só nas três cenas que ganham com isso, com um toque só, e vale para as outras", async ({ page }) => {
     test.slow();
     await withScene(page);
@@ -232,15 +241,15 @@ test.describe("toque", () => {
     await openReady(page, "/");
     await live(page);
     const { label } = ui.system.tilt;
+    await meetSensor(page, label);
     for (const id of ["inicio", "projetos", "trampo-app", "lancaqi", "analise-de-disco", "sobre"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveCount(0);
-    for (const id of ["aws", "stack", "contato"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveCount(1);
     expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
 
     const device = await page.context().newCDPSession(page);
     const hold = (gamma: number) => device.send("DeviceOrientation.setDeviceOrientationOverride", { alpha: 0, beta: 40, gamma });
     await hold(0);
     await page.locator("#aws").getByRole("button", { name: label }).click();
-    for (const id of ["aws", "stack", "contato"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+    for (const id of leaning) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
 
     await center(page, ".graph-view");
     const nodes = () => page.locator(".graph-node").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
@@ -253,11 +262,13 @@ test.describe("toque", () => {
   });
 
   test("aparelho sem sensor: o botão avisa e sai de todas, e nada mais muda", async ({ page }) => {
+    test.slow();
     await withScene(page);
     await openReady(page, "/en");
     await live(page);
     const { label, none } = english.system.tilt;
     const tilt = page.getByRole("button", { name: label });
+    await meetSensor(page, label);
     await expect(tilt).toHaveCount(3);
     await page.locator("#stack").getByRole("button", { name: label }).click();
     await expect(tilt).toHaveCount(0);

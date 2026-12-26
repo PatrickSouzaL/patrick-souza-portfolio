@@ -59,7 +59,7 @@ export async function settled(target: Locator) {
         return entered && Object.keys(item).some((key) => key.startsWith("__reactProps"));
       }),
       // Com a máquina ocupada por outros testes o código demora mais. A pressa dele não é assunto de quem espera aqui.
-      { timeout: 15_000 },
+      { timeout: process.env.CI ? 60_000 : 15_000 },
     )
     .toBe(true);
 }
