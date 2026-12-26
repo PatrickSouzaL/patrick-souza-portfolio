@@ -30,7 +30,7 @@ export function SiteNav({ links, label }: { links: readonly NavLink[]; label: st
             <Link
               href={link.href}
               onClick={close}
-              className="text-link tap w-full justify-between px-4 text-[1.125rem] decoration-transparent max-md:min-h-12 md:w-auto md:justify-center md:px-1 md:text-base"
+              className="text-link tap w-full justify-between px-4 text-[1.0625rem] decoration-transparent max-md:min-h-12 md:w-auto md:justify-center md:px-1 md:text-control"
             >
               {link.label}
               <Icon name="arrow" className="size-5 text-mute md:hidden" />
@@ -44,7 +44,7 @@ export function SiteNav({ links, label }: { links: readonly NavLink[]; label: st
 
 /** O nome já é o título da abertura: na home, o cabeçalho mostra só o símbolo, e o leitor de tela continua ouvindo a marca. */
 export function BrandName({ home, children }: { home: string; children: ReactNode }) {
-  return <span className={usePathname() === home ? "sr-only" : "brand"}>{children}</span>;
+  return <span className={usePathname() === home ? "sr-only" : "brand min-[24rem]:whitespace-nowrap"}>{children}</span>;
 }
 
 export function MenuButton({ label }: { label: string }) {

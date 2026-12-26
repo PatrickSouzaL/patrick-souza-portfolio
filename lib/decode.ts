@@ -1,37 +1,36 @@
 import { onFrame } from "./frame";
 import { isStill } from "./motion";
 
-const DIGITS = "0123456789";
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 /** Trocas por segundo: acima disso vira borrão. */
 const RATE = 1000 / 26;
+/** Quantas letras estão sendo procuradas ao mesmo tempo. As outras já se leem: parado no meio, o rótulo continua legível. */
+const WINDOW = 3;
 
 /**
- * Decodifica um texto curto no lugar: os sinais passam rápido e param um a um, da esquerda para a direita. Troca só o
- * conteúdo do nó de texto, que continua sendo o do React, e termina sempre no texto da página.
+ * Decodifica um rótulo curto no lugar: a leitura corre da esquerda para a direita e só embaralha as letras por onde está
+ * passando. Número nunca muda, porque número errado é informação errada. Troca só o conteúdo do nó de texto, que continua
+ * sendo o do React, e termina sempre no texto da página.
  */
-export function decode(node: Element, duration = 620) {
+export function decode(node: Element, duration = 280) {
   const target = node.firstChild;
   const text = target?.nodeValue;
   if (!target || !text || isStill()) return;
+  const signs = [...text];
   let start = 0;
   let painted = 0;
   const release = onFrame((now) => {
     start ||= now;
     const progress = (now - start) / duration;
-    if (progress < 1 && now - painted < RATE) return;
+    if (progress >= 1) {
+      target.nodeValue = text;
+      return release();
+    }
+    if (now - painted < RATE) return;
     painted = now;
-    const solved = Math.floor(progress * (text.length + 1));
-    target.nodeValue =
-      progress >= 1
-        ? text
-        : [...text]
-            .map((sign, index) => {
-              if (index < solved || !/[\p{L}\d]/u.test(sign)) return sign;
-              const set = /\d/.test(sign) ? DIGITS : LETTERS;
-              return set[Math.floor(Math.random() * set.length)];
-            })
-            .join("");
-    if (progress >= 1) release();
+    const head = progress * (signs.length + WINDOW);
+    target.nodeValue = signs
+      .map((sign, index) => (index < head && index >= head - WINDOW && /\p{L}/u.test(sign) ? LETTERS[Math.floor(Math.random() * LETTERS.length)] : sign))
+      .join("");
   });
 }

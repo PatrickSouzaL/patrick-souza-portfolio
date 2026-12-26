@@ -1,9 +1,10 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef } from "react";
+import { Pager } from "@/components/pager";
 import { Sheen } from "@/components/sheen";
 import { FrameStill } from "@/components/system/frame-still";
-import { decode } from "@/lib/decode";
+import type { Ui } from "@/content/dictionary";
 import { onFrame } from "@/lib/frame";
 import { signal } from "@/lib/system";
 import { useMedia } from "@/lib/use-media";
@@ -34,14 +35,15 @@ export interface Mark {
  * A trajetória pendurada em um cabo que atravessa a tela. No computador a seção fica presa e a rolagem leva a câmera de
  * um marco ao outro; no celular é o dedo que puxa a fileira. A luz corre pelo cabo e acende cada nó por onde passa.
  */
-export default function Trail({ marks, label }: { marks: readonly Mark[]; label: string }) {
+export default function Trail({ marks, label, pager }: { marks: readonly Mark[]; label: string; pager: Ui["pager"] }) {
   const root = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const year = useRef<HTMLSpanElement>(null);
   const swipe = !useMedia(PINNED, true);
 
   useEffect(() => {
     const box = root.current;
-    const row = box?.querySelector<HTMLElement>(".trail-row");
+    const row = strip.current;
     const list = row?.firstElementChild as HTMLElement | undefined;
     if (!box || !row || !list) return;
     const cards = [...list.children] as HTMLElement[];
@@ -89,17 +91,17 @@ export default function Trail({ marks, label }: { marks: readonly Mark[]; label:
       if (year.current && current !== shownYear) {
         shownYear = current;
         year.current.textContent = current;
-        decode(year.current, 420);
       }
     }, true);
 
     return () => {
       stop();
       watcher.disconnect();
-      list.removeAttribute("style");
-      row.removeAttribute("style");
+      // Só o que este código escreveu: a posição de cada marco também mora no estilo dele.
+      list.style.removeProperty("transform");
+      row.style.removeProperty("height");
       for (const card of cards) {
-        card.removeAttribute("style");
+        card.style.removeProperty("transform");
         if (!still) delete card.dataset.lit;
       }
     };
@@ -107,6 +109,10 @@ export default function Trail({ marks, label }: { marks: readonly Mark[]; label:
 
   return (
     <div ref={root} data-scene="about" data-lead="" data-pass="0.94 0.42" className="trail" style={{ "--n": marks.length } as CSSProperties}>
+      <div data-quiet="" className="trail-head shell">
+        <p aria-hidden="true">{label}</p>
+        <Pager row={strip} count={marks.length} arrows={{ label, text: pager }} />
+      </div>
       <div className="trail-stage">
         <p aria-hidden="true" className="trail-year">
           {/* O ano está atrás do cabo, longe da câmera: anda pouco, e para o outro lado. */}
@@ -117,17 +123,17 @@ export default function Trail({ marks, label }: { marks: readonly Mark[]; label:
         <div aria-hidden="true" data-anchor="" className="trail-view">
           <FrameStill name="about" />
         </div>
-        <div role="region" aria-label={label} tabIndex={swipe ? 0 : undefined} data-hold="" className="trail-row">
+        <div ref={strip} role="region" aria-label={label} tabIndex={swipe ? 0 : undefined} data-hold="" className="trail-row">
           <ol>
             {marks.map((mark, index) => (
               <li key={mark.id} data-now={mark.now} style={{ "--i": index } as CSSProperties}>
-                <div data-tilt="7" className="tilt trail-card">
-                  <p className="leading-snug text-mute">
+                <div data-tilt="7" data-quiet="0.96" className="tilt trail-card">
+                  <p className="text-note leading-snug text-mute">
                     <span className="text-ink">{mark.period}</span> · {mark.kind}
                   </p>
-                  <h3 className="mt-1 text-[1.1875rem] leading-snug font-semibold tracking-tight text-balance lg:text-[1.375rem]">{mark.title}</h3>
-                  <p className="mt-0.5 leading-snug">{mark.place}</p>
-                  {mark.detail && <p className="mt-1.5 leading-normal text-soft">{mark.detail}</p>}
+                  <h3 className="mt-1 text-title leading-snug font-semibold tracking-tight text-balance">{mark.title}</h3>
+                  <p className="mt-0.5 text-base leading-snug">{mark.place}</p>
+                  {mark.detail && <p className="mt-1.5 text-base leading-normal text-soft">{mark.detail}</p>}
                   <Sheen />
                 </div>
               </li>

@@ -15,6 +15,7 @@ demonstração interativa, as certificações AWS, um laboratório de PowerShell
 
 - **Um sistema vivo atrás da página.** Um canvas só, em WebGL2 puro e sem biblioteca 3D. São 10.784 pinos, um por teste automatizado do
   Trampo.app e do LançaQi, que mudam de formação conforme a seção: relevo, mostrador da nota, portões, disco, nuvem em duas zonas, grafo e cabo.
+  Parada, a malha fica quieta. Só respondem os pinos em volta do ponteiro ou do dedo, e eles voltam ao repouso em menos de um segundo.
 - **Algo para mexer em cada seção.** A nota da vaga é refeita quando os critérios mudam. Uma despesa atravessa quatro camadas, e o valor
   inventado é recusado. O mapa do disco abre pasta por pasta. Uma zona da nuvem cai, e a outra assume. O grafo da stack se arrasta e gira.
 - **A rolagem conduz.** GSAP com ScrollTrigger e Lenis chegam depois da abertura e dividem um relógio só com o resto da página.
@@ -25,7 +26,8 @@ demonstração interativa, as certificações AWS, um laboratório de PowerShell
   movimento reduzido, sem JavaScript ou sem placa de vídeo, ficam fotos da mesma cena, com os rótulos no lugar.
 - **No celular, tópicos.** Cada seção abre com o resumo e a parte interativa. O detalhe fica em acordeões, e o texto está todo no HTML.
 - **Dois idiomas, um molde.** Os textos moram em `content/`, com o mesmo tipo para as duas línguas: faltou uma tradução, o build não passa.
-  O JavaScript da página nunca traz o texto do outro idioma.
+  O JavaScript da página nunca traz o texto do outro idioma. A raiz abre em português, e o inglês só entra por escolha no seletor, que fica
+  guardada no navegador.
 - **Páginas estáticas e fechadas.** CSP com hash por página, sem cookie, sem rastreador e sem nenhum pedido a outro domínio.
 - **Testes no navegador.** Um critério de aceite por seção interativa, acessibilidade com axe, teclado, contraste, área de toque, página sem
   JavaScript e custo da rolagem.
@@ -91,6 +93,7 @@ demos, the AWS certifications, a PowerShell lab and a career timeline. Everythin
 
 - **A living system behind the page.** A single canvas in plain WebGL2, with no 3D library. It holds 10,784 pins, one per automated test in
   Trampo.app and LançaQi, and they change formation with each section: relief, score dial, gates, disk, a cloud across two zones, graph and cable.
+  At rest, the mesh stays still. Only the pins around the pointer or the finger respond, and they settle back in less than a second.
 - **Something to play with in every section.** The job score is worked out again when the criteria change. An expense crosses four layers, and
   a made-up amount is refused. The disk map opens folder by folder. One cloud zone goes down, and the other takes over. The stack graph can be
   dragged and rotated.
@@ -103,7 +106,8 @@ demos, the AWS certifications, a PowerShell lab and a career timeline. Everythin
 - **Topics on the phone.** Each section opens with its summary and the interactive part. The detail sits in accordions, and all the text is in
   the HTML.
 - **Two languages, one shape.** The text lives in `content/`, with the same type for both languages: if a translation is missing, the build
-  fails. The page's JavaScript never carries the text of the other language.
+  fails. The page's JavaScript never carries the text of the other language. The root opens in Portuguese, and English only comes in when the
+  visitor picks it in the switcher, a choice kept in the browser.
 - **Static, locked-down pages.** A CSP with hashes per page, no cookies, no trackers and no request to any other domain.
 - **Browser tests.** One acceptance criterion per interactive section, accessibility with axe, keyboard, contrast, touch targets, the page
   without JavaScript and the cost of scrolling.

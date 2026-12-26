@@ -16,7 +16,9 @@ for (const [name, options] of sizes) {
       await openReady(page, "/");
       const bar = page.getByRole("complementary", { name: ui.system.label });
       await expect(bar).toBeInViewport({ ratio: 1 });
-      await expect(bar).toContainText("inicio");
+      await expect(bar).toContainText("início");
+      // Com a página já respondendo, o sistema está no ar: nada de "iniciando" na tela.
+      await expect(bar).toContainText(ui.system.states.running);
       const now = bar.locator(".status-now");
       await expect(now).toHaveText(name === "celular" ? /^\d{2}:\d{2}$/ : /^\d{2}:\d{2}:\d{2}$/);
       const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -34,6 +36,38 @@ for (const [name, options] of sizes) {
       await page.context().setOffline(true);
       await expect(bar).toContainText(ui.system.states.offline);
       await page.context().setOffline(false);
+    });
+
+    test("barra de estado: um aviso por vez, sem cobrir o que já está escrito e sem vazar", async ({ page }) => {
+      await openReady(page, "/");
+      const drop = page.locator(".cloud-stage").getByRole("button").first();
+      await settled(drop);
+      // A cada quadro: quanto cada texto da barra aparece, e se algum passa da borda.
+      await page.evaluate(() => {
+        const [bar, base, line] = [".status-bar", ".status-base", ".status-message"].map((name) => document.querySelector<HTMLElement>(name)!) as [HTMLElement, HTMLElement, HTMLElement];
+        const seen = { most: 0, words: [] as string[], out: 0 };
+        Object.assign(window, { seen });
+        const opacity = (item: Element) => Number(getComputedStyle(item).opacity);
+        const look = () => {
+          const shown = opacity(line);
+          seen.most = Math.max(seen.most, Math.min(shown, opacity(base)));
+          if (shown > 0.05 && seen.words.at(-1) !== line.textContent) seen.words.push(line.textContent!);
+          if (line.getBoundingClientRect().right > bar.getBoundingClientRect().right) seen.out += 1;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      const seen = () => page.evaluate(() => (window as unknown as { seen: { most: number; words: string[]; out: number } }).seen);
+      // Dois acontecimentos em seguida: o segundo aviso chega com o primeiro ainda na barra.
+      await drop.click();
+      await expect.poll(async () => (await seen()).words.length, { timeout: 10_000 }).toBe(1);
+      await drop.click();
+      await expect.poll(async () => (await seen()).words.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+      const { most, words, out } = await seen();
+      expect(most, "dois textos ao mesmo tempo").toBeLessThan(0.35);
+      expect(new Set(words).size).toBe(words.length);
+      expect(out).toBe(0);
+      await expect(page.locator(".status-message")).toHaveCSS("text-overflow", "ellipsis");
     });
 
     test("movimento reduzido: nada em laço, nenhum revezamento, e a barra diz que está em modo calmo", async ({ browser, baseURL }) => {

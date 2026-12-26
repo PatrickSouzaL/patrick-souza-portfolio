@@ -45,8 +45,8 @@ export function JobPage({ text, job }: { text: Ui["demo"]; job: DemoJob }) {
   return (
     <article className="job-window panel relative overflow-hidden" aria-label={fill(text.page, { title: job.title })}>
       <WindowBar address="vagas.example.com" />
-      <div key={job.id} className="enter space-y-(--step) px-5 py-(--pad) text-base leading-normal text-soft">
-        <p className="text-[1.1875rem] leading-snug font-semibold text-ink">{job.title}</p>
+      <div key={job.id} className="enter space-y-(--step) px-5 py-(--pad) text-control leading-normal text-soft">
+        <p className="text-[1.0625rem] leading-snug font-semibold text-ink">{job.title}</p>
         {jobBlocks(job).map((block) => (
           <Block key={block.text} {...block} trap={text.trap} />
         ))}

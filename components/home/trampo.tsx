@@ -21,11 +21,11 @@ export function Trampo({ t, item }: { t: Dictionary; item: Project }) {
           <ul data-quiet="" className="parts-row">
             {t.surfaces.map((surface, index) => (
               <li key={surface.name} data-reveal="" data-cascade="">
-                <h3 className="flex items-center gap-3 text-[1.1875rem] leading-snug font-semibold">
+                <h3 className="flex items-center gap-3 text-[1.125rem] leading-snug font-semibold">
                   <Icon name={surfaceIcons[index]!} className="size-5 text-accent" /> {surface.name}
                 </h3>
                 <p className="mt-1.5 font-mono text-code text-mute">{surface.tech.join(" · ")}</p>
-                <p className="mt-1 leading-normal text-soft">{surface.text}</p>
+                <p className="mt-1 text-base leading-normal text-soft">{surface.text}</p>
               </li>
             ))}
           </ul>

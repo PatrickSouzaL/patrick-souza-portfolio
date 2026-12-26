@@ -19,7 +19,7 @@ import { center, jump, openReady, phone, settled, watchErrors } from "./apoio.ts
  */
 
 const sizes = [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const;
-const notice = (page: Page) => page.locator(".status-message[data-on]");
+const notice = (page: Page) => page.locator(".status-bar[data-notice] .status-message");
 const topOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((item) => item.getBoundingClientRect().top + scrollY);
 /** Deixa o alvo abaixo da tela, com o código da seção já carregado, para a entrada dele acontecer na rolagem. */
 async function approach(page: Page, selector: string) {
@@ -146,15 +146,17 @@ for (const [name, options] of sizes) {
       await expect(chips).toHaveCount(stack.length);
     });
 
-    test("contato: o convite se digita inteiro, apontar escreve o comando, e a cópia dispara o pacote", async ({ page, context }) => {
+    test("contato: o convite se digita inteiro, sempre legível, apontar escreve o comando, e a cópia dispara o pacote", async ({ page, context }) => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await openReady(page, "/");
       await approach(page, ".invite");
       const typed = page.locator(".invite [data-type]");
       const now = () => typed.evaluateAll((items) => items.map((item) => item.firstElementChild!.textContent!.length).reduce((sum, size) => sum + size, 0));
       const full = await typed.evaluateAll((items) => items.map((item) => item.textContent!.length).reduce((sum, size) => sum + size, 0));
-      await center(page, ".invite");
+      // Antes de ser digitado o texto já está na página, e já se lê: nada de terminal vazio.
       expect(await now()).toBeLessThan(full);
+      for (const rest of await page.locator(".invite-rest").all()) expect(await rest.evaluate((item) => Number(getComputedStyle(item).opacity))).toBeGreaterThanOrEqual(0.65);
+      await center(page, ".invite");
       await expect.poll(now, { timeout: 15_000 }).toBe(full);
       const copy = page.locator("#contato").getByRole("button", { name: ui.copy.idle });
       if (name === "computador") {
@@ -167,12 +169,27 @@ for (const [name, options] of sizes) {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(contact.email);
     });
 
-    test("transições: o número da seção se decifra no valor certo, e o título sai da máscara sem deixar resto", async ({ page }) => {
+    test("transições: o refrão da seção se lê a qualquer momento, com o número certo, e o título sai da máscara sem deixar resto", async ({ page }) => {
       await openReady(page, "/");
-      for (const [id, { number }] of Object.entries(marks)) {
+      // Tudo o que cada refrão mostrou no caminho, e não só onde ele terminou: a pessoa pode parar no meio.
+      await page.evaluate(() => {
+        const seen: Record<string, string[]> = {};
+        Object.assign(window, { seen });
+        for (const line of document.querySelectorAll("main section .eyebrow")) {
+          const id = line.closest("section")!.id;
+          new MutationObserver(() => (seen[id] ??= []).push(line.textContent!.trim())).observe(line, { characterData: true, childList: true, subtree: true });
+        }
+      });
+      for (const [id, { number, label }] of Object.entries(marks)) {
         await approach(page, `#${id} .eyebrow`);
         await jump(page, (await topOf(page, `#${id} .eyebrow`)) - 160);
-        await expect(page.locator(`#${id} .eyebrow [data-decode]`).first(), id).toHaveText(number);
+        const whole = `${number} — ${label}`;
+        await expect(page.locator(`#${id} .eyebrow`), id).toHaveText(whole);
+        const seen = await page.evaluate((name) => (window as unknown as { seen: Record<string, string[]> }).seen[name] ?? [], id);
+        for (const text of seen) {
+          expect(text.startsWith(`${number} — `), text).toBe(true);
+          expect([...text].filter((sign, index) => sign !== whole[index]).length, text).toBeLessThanOrEqual(3);
+        }
         const title = page.locator(`#${id} h2`).first();
         await expect(title, id).toBeInViewport();
         await expect(title.locator(".title-line, .title-line-mask"), id).toHaveCount(0);
@@ -230,14 +247,29 @@ test("contato: os botões são atraídos pelo mouse, de leve, e voltam ao lugar"
   await expect.poll(pull).toBeLessThan(0.05);
 });
 
-test("contato: o link de fora espera o pacote subir, e só então sai", async ({ page, context }) => {
+test("contato: o link de fora abre em outra aba, e o portfólio continua onde estava, com o pacote subindo", async ({ page, context }) => {
   await context.route(/linkedin\.com/, (route) => route.fulfill({ contentType: "text/html", body: "ok" }));
   await openReady(page, "/");
   const cta = page.locator("#contato .cta");
   await settled(cta);
-  const from = Date.now();
-  await cta.click();
+  const [popup] = await Promise.all([context.waitForEvent("page"), cta.click()]);
+  await expect(popup).toHaveURL(contact.linkedin);
+  expect(await popup.evaluate(() => window.opener)).toBeNull();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.locator(".invite-sent")).toContainText(ui.contact.sent);
-  await page.waitForURL(contact.linkedin);
-  expect(Date.now() - from).toBeGreaterThan(900);
+});
+
+test("contato: quem chega pelo menu encontra a seção montada, com o título à vista e o convite já escrito", async ({ page }) => {
+  await openReady(page, "/");
+  expect(await page.locator('#contato [data-reveal="espera"]').count()).toBeGreaterThan(0);
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Contato" }).click();
+  // A seção se monta na partida, e não na chegada: não há instante em que a pessoa a encontre pela metade.
+  expect(await page.locator('#contato [data-reveal="espera"]').count()).toBe(0);
+  const title = page.getByRole("heading", { level: 2, name: "Vamos conversar" });
+  await expect(title).toBeInViewport({ timeout: 15_000 });
+  expect(await page.locator(".invite-rest").evaluateAll((items) => items.map((item) => item.textContent).join(""))).toBe("");
+  const { top, bottom } = await title.evaluate((item) => item.getBoundingClientRect().toJSON());
+  await expect.poll(async () => (await title.boundingBox())!.y).toBeGreaterThan(76);
+  expect(bottom - top).toBeGreaterThan(20);
+  await expect(page.locator(".channels")).toBeInViewport({ ratio: 0.9 });
 });

@@ -58,7 +58,7 @@ export function About({ t }: { t: Dictionary }) {
               <h2 id="sobre-titulo" data-title="" className="cover-title">
                 {text.title}
               </h2>
-              <p data-reveal="" className="lead mt-3 max-lg:text-[1.0625rem] lg:mt-5">
+              <p data-reveal="" className="prose-line mt-3 lg:lead lg:mt-5">
                 {profile.about}
               </p>
               <dl className="about-facts">
@@ -73,7 +73,7 @@ export function About({ t }: { t: Dictionary }) {
           </div>
         </div>
       </div>
-      <TrailIsland marks={marks} label={text.trail} />
+      <TrailIsland marks={marks} label={text.trail} pager={t.ui.pager} />
     </section>
   );
 }

@@ -21,67 +21,47 @@ vec3 ground(vec2 at) {
 const forms: Record<Kind, string> = {
   terrain: /* glsl */ `
 /**
- * Trilhas de rede sobre o terreno: a cada tantas fileiras passa um cabo, e nele corre um pacote. O rastro acende os
- * pinos por onde ele passou, e por isso sobe e desce a encosta com eles.
+ * Trilhas de rede sobre o terreno: a cada tantas fileiras passa um cabo, e nele corre um pacote, devagar. O rastro
+ * clareia os pinos por onde ele passou, e por isso sobe e desce a encosta com eles.
  */
 float lane(float along, float across, float every, float offset) {
   float row = floor((across + offset) / every);
   float on = 1.0 - step(0.5, abs(across + offset - (row + 0.5) * every + 0.5 * mod(every, 2.0)));
   vec4 dice = hash4(uint(int(row) + 64) * 31u + uint(every));
   float way = dice.x > 0.5 ? 1.0 : -1.0;
-  float head = fract(uTime * (0.035 + dice.y * 0.05) + dice.z) * 260.0 - 130.0;
+  float head = fract(uTime * (0.018 + dice.y * 0.02) + dice.z) * 260.0 - 130.0;
   float behind = head - along * way;
-  return on * step(0.0, behind) * exp(-behind / 7.0) * 0.95;
+  return on * step(0.0, behind) * exp(-behind / 9.0);
 }
 
-/** x: chegada, de 0 a 1. y: lançamento. z: cume aceso em repouso. w: quanto o campo está assentado. */
+/** x: quanto o cume fica aceso em repouso. */
 Pin terrain(vec4 a, vec4 b, vec4 seed) {
-  vec4 knob = uKnob[0];
   vec2 cell = a.xy;
   float hill = a.z;
   float fade = a.w;
-  vec2 wave = texelFetch(uWaves, ivec2(cell) + uHalf, 0).rg;
+  // Quanto a mão está em cima deste pino. Longe dela, zero.
+  float hand = texelFetch(uSurface, ivec2(cell) + uHalf, 0).r;
 
-  // A chegada: a frente passa da esquerda para a direita, cada pino sobe, passa um pouco do ponto e assenta.
-  float born = clamp((knob.x * 1.62 - (b.w * 0.5 + 0.5)) * 2.6 - seed.x * 0.3, 0.0, 1.0);
-  float rise = 1.0 - pow(1.0 - born, 3.0) + sin(born * PI) * 0.42;
+  // Duas ondas longas que se cruzam, devagar: parado, o campo só respira.
+  float swell = sin(cell.x * 0.085 + uTime * 0.28 + sin(cell.y * 0.06 - uTime * 0.13) * 1.4) * sin(cell.y * 0.11 - uTime * 0.2 + cell.x * 0.03);
+  float height = 1.0 + hill * 25.0 + b.x * 0.9 + swell * (0.12 + hill * 0.6) + hand * (1.9 + b.x * 1.5);
+  height = max(height * fade, 0.02);
 
-  // Duas ondas longas que se cruzam: o campo respira sem repetir o desenho.
-  float swell = sin(cell.x * 0.085 + uTime * 0.5 + sin(cell.y * 0.06 - uTime * 0.23) * 1.4) * sin(cell.y * 0.11 - uTime * 0.36 + cell.x * 0.03);
-  float height = 1.0 + hill * 25.0 + b.x * 0.9 + swell * (0.45 + hill * 3.6);
-
-  vec2 gap = cell - uTouch.xy;
-  float near = exp(-dot(gap, gap) / 70.0) * uTouch.z;
-  height += wave.r * 12.0 * (0.72 + b.x * 0.56) + near * (5.5 + b.x * 7.0);
-  height = max(height * fade * rise, 0.02);
-
-  // Como testes no CI: a onda passa e cada pino acende com um atraso só seu.
-  float passed = smoothstep(seed.y * 0.7, seed.y * 0.7 + 0.14, wave.g);
-  float front = smoothstep(0.03, 0.6, abs(wave.r)) * passed;
-  float crest = hill * fade * knob.z * (0.9 + b.x * 0.36 + swell * 0.26);
-  float lit = max(passed * (0.2 + 0.16 * seed.z + front * 0.85), smoothstep(0.62, 0.86, crest) * 0.72);
-  lit = max(lit, near * (0.12 + 0.85 * step(0.55, seed.z)));
-  lit = max(lit, sin(born * PI) * 0.8);
-  lit = max(lit, (lane(cell.x, cell.y, 9.0, 3.0) + lane(cell.y, cell.x, 14.0, 8.0) * 0.8) * fade * born);
+  // Como testes no CI: cada pino acende em um tom só seu, e no cume a suíte continua verde.
+  float crest = hill * fade * (0.9 + b.x * 0.36 + swell * 0.05);
+  float lit = smoothstep(0.62, 0.86, crest) * 0.52 * uKnob[0].x;
+  lit = max(lit, hand * (0.26 + 0.46 * seed.z));
+  lit = max(lit, max(lane(cell.x, cell.y, 18.0, 3.0), lane(cell.y, cell.x, 28.0, 8.0)) * 0.36 * fade);
 
   Pin pin;
   pin.at = vec3(cell.x, height * 0.5, cell.y);
   pin.size = vec3(0.84, height, 0.84);
   pin.yaw = 0.0;
-  pin.roll = wave.r * (seed.z - 0.5) * 0.7;
-
-  // O lançamento: os pinos do cume se soltam e sobem, um atrás do outro.
-  float core = exp(-dot(gap, gap) / 34.0) * step(0.001, knob.y);
-  float go = clamp(knob.y * 1.5 - (1.0 - core) * 0.9 - seed.x * 0.22, 0.0, 1.0) * step(0.12, core);
-  pin.at.y += go * go * 150.0;
-  pin.at.xz += normalize(gap + 0.01) * go * (seed.z - 0.2) * 7.0;
-  pin.size = mix(pin.size, vec3(0.9, 1.0 + go * 7.0, 0.9), smoothstep(0.0, 0.3, go));
-  lit = max(lit, go * 1.2 * (1.0 - smoothstep(0.85, 1.0, go)));
-
+  pin.roll = 0.0;
   pin.lit = lit;
   pin.warn = 0.0;
   pin.shade = 0.72 + b.x * 0.5;
-  pin.fade = fade * min(born * 3.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, go));
+  pin.fade = fade;
   return pin;
 }
 `,
@@ -473,7 +453,8 @@ layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
 
 uniform sampler2DArray uForms;
-uniform sampler2D uWaves;
+/** Onde a mão está mexendo no relevo: quanto cada célula está erguida e acesa. */
+uniform sampler2D uSurface;
 uniform ivec2 uHalf;
 uniform mat4 uView;
 uniform float uMix;
@@ -491,8 +472,6 @@ uniform float uGauge;
 uniform vec4 uPassed;
 uniform vec4 uNode[${HUBS.length}];
 uniform vec4 uTrail;
-/** Onde o ponteiro toca o relevo, em células, e com que força. */
-uniform vec3 uTouch;
 /** O ponteiro na tela, a força com que ele afasta os pinos e a proporção da tela. */
 uniform vec4 uPointer;
 
@@ -582,9 +561,9 @@ void main() {
   // O ponteiro abre caminho: empurra na tela o que não está plantado no chão.
   vec4 middle = uView * vec4(pin.at, 1.0);
   vec2 aside = (middle.xy / max(middle.w, 0.001) - uPointer.xy) * vec2(uPointer.w, 1.0);
-  float press = exp(-dot(aside, aside) / 0.055) * uPointer.z * loose * (1.0 - pin.hold);
-  gl_Position.xy += normalize(aside + 0.0001) / vec2(uPointer.w, 1.0) * press * 0.2 * gl_Position.w;
-  pin.lit = max(pin.lit, press * step(0.5, seed.z) * 0.85);
+  float press = exp(-dot(aside, aside) / 0.04) * uPointer.z * loose * (1.0 - pin.hold);
+  gl_Position.xy += normalize(aside + 0.0001) / vec2(uPointer.w, 1.0) * press * 0.09 * gl_Position.w;
+  pin.lit = max(pin.lit, press * step(0.5, seed.z) * 0.45);
 
   vPos = position;
   vSize = size;
@@ -804,7 +783,7 @@ void main() {
     float torch = exp(-dot(away, away) / (uTorch.z * uTorch.z)) * uTorch.w;
     // A malha fica atrás dos pinos: onde a cena já tem luz, ela não aparece.
     float open = 1.0 - smoothstep(0.045, 0.16, max(scene.r, max(scene.g, scene.b)));
-    scene += mix(uTint, vec3(0.945, 0.961, 0.953), 0.35) * torch * (blueprint() * 0.46 * open + 0.02);
+    scene += mix(uTint, vec3(0.945, 0.961, 0.953), 0.35) * torch * (blueprint() * 0.26 * open + 0.012);
   }
   vec3 halo = texture(uNear, at).rgb * 0.5 + texture(uFar, at).rgb * 0.72;
   vec3 color = scene + halo * uHalo;

@@ -46,6 +46,8 @@ export interface Scene {
   tint: Vec3;
   /** Quanto a câmera acompanha o ponteiro. */
   sway: number;
+  /** Quanto o cume fica aceso em repouso. Só o relevo tem cume. */
+  crest?: number;
   /** Raio da formação no mundo. Só tem quem se encaixa em uma moldura da página. */
   radius?: number;
   /** No lugar do raio, para quem se alinha pela largura: metade dela, no mundo, vista pela câmera. */
@@ -78,7 +80,8 @@ export const scenes = {
   opening: {
     kind: "terrain",
     tint: EMERALD,
-    sway: 1,
+    sway: 0.28,
+    crest: 1,
     // A rolagem leva a câmera em volta do cume: ela se aproxima, dá a volta pela frente e sai do outro lado, mais alta.
     shot: ({ at }, tall) => {
       const t = clamp((at - START) / (1 - START));
@@ -89,8 +92,8 @@ export const scenes = {
             fov: 40,
             fog: [96, 172],
             shift: [0, 0, 0, 1],
-            glow: [0.62, 0.52, 0.42, 0.075],
-            key: 1.5,
+            glow: [0.62, 0.52, 0.42, 0.045],
+            key: 1.15,
           }
         : {
             eye: around(mix(-23, 27, smooth(t)), mix(104, 80, t), mix(46, 66, t)),
@@ -98,15 +101,15 @@ export const scenes = {
             fov: 36,
             fog: [112, 214],
             shift: [0, 0, 0, 1],
-            glow: [0.6, 0.5, 0.5, 0.085],
-            key: 1.5,
+            glow: [0.6, 0.5, 0.5, 0.05],
+            key: 1.2,
           };
     },
   },
   projects: {
     kind: "strata",
     tint: EMERALD,
-    sway: 1,
+    sway: 0.6,
     shot: ({ at: t }, tall) => ({
       eye: tall ? [-34, 66, 118] : [mix(-62, -44, t), mix(58, 50, t), 116],
       target: [0, mix(-4, 2, t), 0],
@@ -120,7 +123,7 @@ export const scenes = {
   trampo: {
     kind: "dial",
     tint: WARM,
-    sway: 1.3,
+    sway: 0.8,
     radius: 41,
     shot: (view, tall) => {
       // Na capa da seção o anel fica à direita, de lado; com a demonstração na tela ele abre e a envolve.
@@ -139,7 +142,7 @@ export const scenes = {
   lancaqi: {
     kind: "gates",
     tint: COOL,
-    sway: 1.1,
+    sway: 0.65,
     // Do centro do primeiro portão ao do último, com a câmera girada de `ALONG`.
     reach: 54 * SPREAD * Math.cos(ALONG),
     shot: ({ at: t, open: shown }, tall) => {
@@ -172,7 +175,7 @@ export const scenes = {
   disk: {
     kind: "platter",
     tint: TEAL,
-    sway: 1,
+    sway: 0.6,
     reach: PLATTER.outer * 1.12,
     shot: ({ at: t, open: shown }, tall) => {
       // Na capa o prato toma a direita da tela; com o mapa aberto ele vira o instrumento ao lado dos contadores.
@@ -191,7 +194,7 @@ export const scenes = {
   aws: {
     kind: "cloud",
     tint: TEAL,
-    sway: 1.2,
+    sway: 0.7,
     reach: 66,
     shot: ({ at: t, open: shown }, tall) => {
       // Na capa a nuvem fica ao fundo dos selos; com o diagrama aberto a câmera sobe e olha as duas zonas de frente.
@@ -210,7 +213,7 @@ export const scenes = {
   stack: {
     kind: "graph",
     tint: EMERALD,
-    sway: 1.6,
+    sway: 0.9,
     reach: 60,
     tallReach: 38,
     shot: ({ at: t }, tall) => ({
@@ -226,7 +229,7 @@ export const scenes = {
   portrait: {
     kind: "portrait",
     tint: WARM,
-    sway: 1.5,
+    sway: 0.9,
     reach: PORTRAIT,
     shot: (_, tall) => ({
       eye: [0, 0, 150],
@@ -257,7 +260,9 @@ export const scenes = {
   contact: {
     kind: "terrain",
     tint: EMERALD,
-    sway: 1,
+    sway: 0.28,
+    // Aqui os cartões ficam por cima do cume: ele quase se apaga.
+    crest: 0.4,
     shot: ({ at: t }, tall) =>
       tall
         ? {
@@ -266,8 +271,8 @@ export const scenes = {
             fov: 42,
             fog: [100, 180],
             shift: [0, 0, 0, 1],
-            glow: [0.5, 0.4, 0.5, 0.08],
-            key: 1.4,
+            glow: [0.5, 0.4, 0.5, 0.035],
+            key: 0.95,
           }
         : {
             eye: [mix(-24, -8, t), mix(74, 30, t), mix(104, 106, t)],
@@ -275,8 +280,8 @@ export const scenes = {
             fov: 36,
             fog: [112, 218],
             shift: [0, 0, 0, 1],
-            glow: [0.55, 0.45, 0.55, 0.09],
-            key: 1.5,
+            glow: [0.55, 0.45, 0.55, 0.04],
+            key: 1,
           },
   },
 } as const satisfies Record<string, Scene>;

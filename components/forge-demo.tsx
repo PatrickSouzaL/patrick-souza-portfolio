@@ -29,7 +29,7 @@ export function ForgeDemo({ forge, text, locale }: { forge: Dictionary["forge"];
       <div className="grid gap-8 lg:grid-cols-[7fr_5fr] lg:gap-12">
         <div>
           <fieldset>
-            <legend className="text-base text-soft">{text.vehicle}</legend>
+            <legend className="text-note text-soft">{text.vehicle}</legend>
             <div className="mt-2 flex gap-2">
               {vehicles.map((id) => (
                 <label
@@ -51,25 +51,25 @@ export function ForgeDemo({ forge, text, locale }: { forge: Dictionary["forge"];
             </div>
           </fieldset>
           <div className="mt-6 grid gap-6 sm:grid-cols-2">
-            <label className="text-base text-soft">
+            <label className="text-note text-soft">
               {text.distance}
               <input type="number" inputMode="decimal" min={0} max={9999} step={0.1} value={km} onChange={(event) => setKm(event.target.value)} className={field} />
             </label>
-            <label className="text-base text-soft">
+            <label className="text-note text-soft">
               {text.claimed}
               <input type="number" inputMode="decimal" min={0} max={999999} step={0.01} value={forged} onChange={(event) => setForged(event.target.value)} className={field} />
             </label>
           </div>
         </div>
         <output className="block self-end" aria-live="polite">
-          <span className="block text-base text-soft">{text.recorded}</span>
-          <span className="mt-1 block font-mono text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{formatCents(recorded, locale)}</span>
+          <span className="block text-note text-soft">{text.recorded}</span>
+          <span className="mt-1 block font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatCents(recorded, locale)}</span>
           <span className="mt-3 block">
             {claimed === recorded ? text.same : fill(text.ignored, { value: formatCents(claimed, locale) })}
           </span>
         </output>
       </div>
-      <figcaption className="mt-8 border-t border-ink/12 pt-5 text-base text-soft">
+      <figcaption className="mt-8 border-t border-ink/12 pt-5 text-note text-soft">
         <p className="prose-line">{forge.note}</p>
       </figcaption>
     </figure>

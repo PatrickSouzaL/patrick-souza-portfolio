@@ -7,8 +7,11 @@ export type Locale = (typeof locales)[number];
 /** Etiqueta de idioma do HTML e do `hreflang`. */
 export const languageTags: Record<Locale, string> = { pt: "pt-BR", en: "en" };
 
-/** Onde a escolha do visitante fica guardada, só no navegador dele. */
-export const LANGUAGE_KEY = "idioma";
+/**
+ * Onde a escolha do visitante fica guardada, só no navegador dele. O nome mudou uma vez, de propósito: o que estava
+ * guardado no antigo levava a raiz para o inglês mesmo de quem não se lembrava de ter escolhido.
+ */
+export const LANGUAGE_KEY = "idioma-escolhido";
 
 /** Endereço de uma página no idioma: `/lab` vira `/en/lab`, e `/#stack` vira `/en#stack`. */
 export const localPath = (locale: Locale, path: string) =>

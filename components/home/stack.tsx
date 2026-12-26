@@ -11,7 +11,7 @@ export function Stack({ t }: { t: Dictionary }) {
           <h2 id="stack-titulo" data-title="" className="cover-title graph-title">
             {t.ui.stack.title}
           </h2>
-          <p data-reveal="" className="lead mt-2 text-soft max-lg:text-[1.0625rem]">
+          <p data-reveal="" className="lead mt-2 text-soft">
             {t.stackIntro}
           </p>
         </StackIsland>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ExternalLink } from "@/components/external-link";
 import type { TerminalData, TerminalLine } from "@/lib/terminal-data";
 import { commandsIn, MAX_INPUT, run, type TerminalText } from "./commands";
 
@@ -16,10 +17,12 @@ const MAX_ENTRIES = 40;
 interface TerminalDialogProps {
   data: TerminalData;
   text: TerminalText;
+  /** Dito em todo link que sai do portfólio. */
+  hint: string;
   onClose: () => void;
 }
 
-export default function TerminalDialog({ data, text, onClose }: TerminalDialogProps) {
+export default function TerminalDialog({ data, text, hint, onClose }: TerminalDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -74,9 +77,9 @@ export default function TerminalDialog({ data, text, onClose }: TerminalDialogPr
       onClick={(event) => event.target === event.currentTarget && onClose()}
     >
       <div className="flex max-h-[72vh] flex-col">
-        <div className="flex items-center justify-between border-b border-ink/10 py-2 pr-2 pl-5 font-sans text-base">
+        <div className="flex items-center justify-between border-b border-ink/10 py-2 pr-2 pl-5 font-sans text-note">
           <p className="text-soft">{text.safe}</p>
-          <button type="button" onClick={onClose} className="min-h-11 shrink-0 cursor-pointer px-3 text-link">
+          <button type="button" onClick={onClose} className="tap shrink-0 cursor-pointer px-3 text-link text-control">
             {text.close}
           </button>
         </div>
@@ -92,7 +95,7 @@ export default function TerminalDialog({ data, text, onClose }: TerminalDialogPr
               </p>
               {entry.lines.map((line) => (
                 <p key={line.text} className="break-words whitespace-pre-wrap text-soft">
-                  <OutputLine line={line} onNavigate={onClose} />
+                  <OutputLine line={line} hint={hint} onNavigate={onClose} />
                 </p>
               ))}
             </div>
@@ -117,7 +120,7 @@ export default function TerminalDialog({ data, text, onClose }: TerminalDialogPr
             className="h-12 w-full bg-transparent text-base outline-none"
           />
         </form>
-        <ul className="flex flex-wrap gap-x-1 border-t border-ink/10 px-3 py-1 text-code">
+        <ul className="flex flex-wrap gap-x-1 border-t border-ink/10 px-2 py-1.5 text-code">
           {commandsIn(text).map((id) => (
             <li key={id}>
               <button
@@ -127,7 +130,7 @@ export default function TerminalDialog({ data, text, onClose }: TerminalDialogPr
                   execute(id);
                   field.current?.focus();
                 }}
-                className="min-h-11 cursor-pointer px-2 text-link"
+                className="tap cursor-pointer justify-center px-3 text-link"
               >
                 {id}
               </button>
@@ -139,7 +142,7 @@ export default function TerminalDialog({ data, text, onClose }: TerminalDialogPr
   );
 }
 
-function OutputLine({ line, onNavigate }: { line: TerminalLine; onNavigate: () => void }) {
+function OutputLine({ line, hint, onNavigate }: { line: TerminalLine; hint: string; onNavigate: () => void }) {
   if (!line.href) return line.text;
   if (line.href.startsWith("/")) {
     return (
@@ -149,8 +152,8 @@ function OutputLine({ line, onNavigate }: { line: TerminalLine; onNavigate: () =
     );
   }
   return (
-    <a href={line.href} className="text-link">
+    <ExternalLink href={line.href} hint={hint} className="text-link">
       {line.text}
-    </a>
+    </ExternalLink>
   );
 }

@@ -27,7 +27,7 @@ function Row({ demo, text, settings, result, pointed, onChange, id, name, dimens
   const outcome = result.lines.find((line) => line.dimension === dimension)!.outcome;
   const rule = demo.weights[setting.level]!;
   return (
-    <li data-dimension={dimension} data-criterion={id} data-peek={dimension === pointed} className="criterion row-light flex gap-3 border-t border-ink/10 text-base first:border-t-0">
+    <li data-dimension={dimension} data-criterion={id} data-peek={dimension === pointed} className="criterion row-light flex gap-3 border-t border-ink/10 text-control first:border-t-0">
       <OutcomeMark outcome={outcome} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline justify-between gap-3 leading-snug">
@@ -58,7 +58,7 @@ function Row({ demo, text, settings, result, pointed, onChange, id, name, dimens
 }
 
 /** Quantos critérios ficam à vista no celular. Os outros esperam no acordeão, e continuam valendo. */
-const FIRST = 3;
+const FIRST = 2;
 
 /** Recorte da tela "Seus critérios" do portal, na cor do site. Mexer em qualquer um refaz a nota da vaga na hora. */
 export function CriteriaPanel(props: CriteriaProps) {
@@ -90,8 +90,8 @@ export function CriteriaPanel(props: CriteriaProps) {
   });
   return (
     <div className="panel px-4 pt-(--pad) pb-1 sm:px-5">
-      <p className="text-[1.1875rem] leading-snug font-semibold">{text.criteria}</p>
-      <p className="mt-0.5 text-base leading-snug text-mute">{text.criteriaNote}</p>
+      <p className="text-[1.125rem] leading-snug font-semibold">{text.criteria}</p>
+      <p className="mt-0.5 text-note leading-snug text-mute">{text.criteriaNote}</p>
       <ul className="mt-1">{rows.slice(0, FIRST)}</ul>
       <Fold bare as="h4" title={text.more} className="border-t border-ink/10">
         <ul>
@@ -100,7 +100,7 @@ export function CriteriaPanel(props: CriteriaProps) {
             <span className="option" data-on="true" aria-hidden="true">
               {salary.masked}
             </span>
-            <span className="ml-1 flex items-center gap-1.5 text-soft">
+            <span className="ml-1 flex items-center gap-1.5 text-note text-soft">
               <Icon name="lock" className="size-4.5" /> {salary.note}
             </span>
           </Row>

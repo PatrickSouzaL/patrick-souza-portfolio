@@ -9,13 +9,13 @@ import { HeroMeter } from "./hero-meter";
 import { ProfileCard } from "./profile-card";
 import { SensorSwitch } from "./sensor-switch";
 
-/** Cada palavra sobe de trás da própria linha. O texto continua inteiro no HTML, com os espaços no lugar. */
+/** As palavras chegam uma atrás da outra, em um instante. O texto continua inteiro no HTML, com os espaços no lugar. */
 function Words({ children, from }: { children: string; from: number }) {
   return children.split(" ").map((word, index) => (
     <span key={word + index}>
       {index > 0 && " "}
       <span className="word" style={{ "--ordem": from + index } as CSSProperties}>
-        <span>{word}</span>
+        {word}
       </span>
     </span>
   ));
@@ -36,7 +36,7 @@ export function Hero({ t }: { t: Dictionary }) {
       <div className="hero-frame">
         <div className="hero-grid shell grid-12">
           <div className="hero-copy col-span-12 lg:col-span-7 xl:col-span-8">
-            <h1 id="abertura" data-quiet="0.8" data-depth="0.3" className="w-fit">
+            <h1 id="abertura" data-quiet="0.96" data-depth="0.3" className="relative z-1 w-fit">
               <span data-plane="16" className="hero-name block">
                 <Words from={0}>{profile.name}</Words>
                 <span className="sr-only"> — </span>
@@ -46,14 +46,14 @@ export function Hero({ t }: { t: Dictionary }) {
               </span>
             </h1>
             <div data-depth="0.16">
-              <p data-plane="6" data-quiet="0.9" className="hero-lead lead max-w-[36rem] text-ink lg:mt-6">
+              <p data-plane="6" data-quiet="0.98" className="hero-lead lead over-still max-w-[36rem] text-ink lg:mt-6">
                 {profile.headline}
               </p>
               <div data-plane="12" className="hero-actions mt-6 flex gap-2.5 lg:mt-9 lg:gap-4">
-                <Link data-magnet="" href="#projetos" className="cta whitespace-nowrap max-sm:flex-auto max-sm:justify-center max-lg:gap-2 max-lg:px-3 max-lg:text-[1.0625rem] max-[22rem]:gap-1 max-[22rem]:px-2 max-[22rem]:text-base">
+                <Link data-magnet="" href="#projetos" className="cta whitespace-nowrap max-sm:flex-auto max-sm:justify-center max-lg:gap-2 max-[22rem]:gap-1 max-[22rem]:px-2">
                   {ui.hero.projects} <Icon name="arrow" className="nudge size-5" />
                 </Link>
-                <Link data-magnet="" href="#contato" className="quiet-button bg-obsidian-950/70 whitespace-nowrap max-sm:flex-auto max-sm:justify-center max-lg:px-3 max-lg:text-[1.0625rem] max-[22rem]:px-2 max-[22rem]:text-base">
+                <Link data-magnet="" href="#contato" className="quiet-button bg-obsidian-950/70 whitespace-nowrap max-sm:flex-auto max-sm:justify-center max-[22rem]:px-2">
                   {ui.hero.contact}
                 </Link>
               </div>

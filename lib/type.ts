@@ -1,8 +1,8 @@
 import { onFrame } from "./frame";
 
-/** Tempo por letra: comando é digitado, resposta sai do sistema de uma vez. Antes e depois de cada um há uma pausa. */
-const PACE = { cmd: 46, out: 10 } as const;
-const PAUSE = { cmd: 420, out: 260 } as const;
+/** Tempo por letra: comando é digitado, resposta sai do sistema de uma vez. Antes de cada um há uma pausa curta. */
+const PACE = { cmd: 18, out: 3 } as const;
+const PAUSE = { cmd: 90, out: 60 } as const;
 
 interface Part {
   shown: Text;
@@ -10,14 +10,13 @@ interface Part {
   full: string;
   start: number;
   each: number;
-  kind: keyof typeof PACE;
 }
 
 /**
- * Digita, na ordem, os trechos marcados com `data-type`. O texto já está inteiro no HTML: o que falta digitar vai para
- * um segundo nó, invisível, e por isso nada muda de lugar. `onEnter` avisa o fim de cada comando.
+ * Digita, na ordem, os trechos marcados com `data-type`. O texto já está inteiro na página e continua legível o tempo
+ * todo: o que falta digitar fica em um segundo nó, só um pouco mais apagado, e por isso nada muda de lugar.
  */
-export function typeOut(root: Element, onEnter?: () => void) {
+export function typeOut(root: Element) {
   let clock = 0;
   const parts = [...root.querySelectorAll<HTMLElement>("[data-type]")].flatMap((node): Part[] => {
     const [first, rest] = node.children;
@@ -29,7 +28,7 @@ export function typeOut(root: Element, onEnter?: () => void) {
     clock = start + full.length * PACE[kind];
     shown.data = "";
     rest.textContent = full;
-    return [{ shown, rest, full, start, each: PACE[kind], kind }];
+    return [{ shown, rest, full, start, each: PACE[kind] }];
   });
   let current = 0;
   let begun = 0;
@@ -45,7 +44,7 @@ export function typeOut(root: Element, onEnter?: () => void) {
   };
 
   return {
-    /** Põe para andar. Antes disso, a página espera com o terminal vazio. */
+    /** Põe para andar. Antes disso, o texto espera inteiro, na intensidade de quem ainda não foi digitado. */
     run() {
       root.setAttribute("data-typing", "");
       release = onFrame((now) => {
@@ -57,9 +56,7 @@ export function typeOut(root: Element, onEnter?: () => void) {
           part.shown.data = part.full.slice(0, count);
           part.rest.textContent = part.full.slice(count);
         }
-        if (count < part.full.length) return;
-        if (part.kind === "cmd") onEnter?.();
-        current += 1;
+        if (count === part.full.length) current += 1;
       });
     },
     finish,

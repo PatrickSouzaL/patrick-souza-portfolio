@@ -57,6 +57,17 @@ test("endereço inexistente responde 404 com saída", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Voltar ao início" })).toBeVisible();
 });
 
+test("âncora malformada ou que não existe: a página abre inteira, sem erro", async ({ page }) => {
+  const errors = watchErrors(page);
+  for (const hash of ["#%", "#%E0%A4%A", "#nao-existe"]) {
+    // Entre dois endereços que só mudam depois do `#`, o navegador não abre a página de novo.
+    await page.goto("about:blank");
+    await openReady(page, `/${hash}`);
+    await expect(page.locator("h1"), hash).toContainText("Patrick Souza");
+  }
+  expect(errors).toEqual([]);
+});
+
 for (const [name, options] of [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const) {
   test.describe(`sem JavaScript, ${name}`, () => {
     test.use({ ...options, javaScriptEnabled: false });
@@ -136,10 +147,31 @@ test("telefone: fora do HTML, aparece só depois do clique", async ({ page, cont
 
   await page.goto("/");
   await settled(page.getByRole("button", { name: "Chamar no WhatsApp" }));
-  const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Chamar no WhatsApp" }).click();
+  // O primeiro clique mostra o número, e o foco vai com ele. O segundo abre a conversa em outra aba: o portfólio não sai do lugar.
+  const link = page.getByRole("link", { name: /^WhatsApp/ });
+  await expect(link).toBeFocused();
+  expect(context.pages()).toHaveLength(1);
+  const popup = context.waitForEvent("page");
+  await link.click();
   expect(new URL((await popup).url()).pathname === `/${digits}`).toBe(true);
-  await expect(page.getByRole("link", { name: /^WhatsApp/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("links de fora: todos abrem em outra aba, sem levar o endereço de onde a pessoa estava, e avisam quem ouve", async ({ page }) => {
+  for (const path of allPages) {
+    await page.goto(path);
+    const hint = path.startsWith("/en") ? en.ui.newTab : pt.ui.newTab;
+    const wrong = await page.locator('a[href^="http"]').evaluateAll(
+      (links, words) =>
+        links
+          .filter((link) => (link as HTMLAnchorElement).origin !== location.origin)
+          .filter((link) => link.getAttribute("target") !== "_blank" || !/noopener/.test(link.getAttribute("rel") ?? "") || !/noreferrer/.test(link.getAttribute("rel") ?? "") || !(link.getAttribute("aria-label") ?? link.textContent!).includes(words))
+          .map((link) => link.getAttribute("href")),
+      hint,
+    );
+    expect(wrong, path).toEqual([]);
+  }
 });
 
 test("terminal: teclado do começo ao fim, foco volta à origem", async ({ page }) => {

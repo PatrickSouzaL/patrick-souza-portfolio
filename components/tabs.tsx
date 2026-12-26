@@ -31,7 +31,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
 
   return (
     <div>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} data-quiet="" className="flex flex-wrap gap-2 sm:w-fit">
         {tabs.map((tab, index) => (
           <button
             key={tab.id}

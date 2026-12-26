@@ -26,13 +26,13 @@ export function Fold({ title, icon, as: Heading = "h3", bare = false, className 
 
   return (
     <details open={wide || open} onToggle={(event) => !wide && setOpen(event.currentTarget.open)} className={`fold ${bare ? "fold-bare" : ""} ${className}`}>
-      <summary aria-expanded={wide || open} aria-controls={id} tabIndex={wide ? -1 : undefined} onClick={(event) => wide && event.preventDefault()}>
+      <summary data-quiet="" aria-expanded={wide || open} aria-controls={id} tabIndex={wide ? -1 : undefined} onClick={(event) => wide && event.preventDefault()}>
         {icon && (
           <span className="anchor">
             <Icon name={icon} />
           </span>
         )}
-        <Heading className="display-3">{title}</Heading>
+        <Heading className="fold-title">{title}</Heading>
         <span aria-hidden="true" className="fold-mark" />
       </summary>
       <div id={id} className="fold-body">

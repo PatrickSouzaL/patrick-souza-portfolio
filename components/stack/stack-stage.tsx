@@ -3,11 +3,13 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { HUBS } from "@/components/field/formations";
 import { Icon } from "@/components/icon";
+import { Pager } from "@/components/pager";
 import { FrameStill, spotOf } from "@/components/system/frame-still";
 import type { StackData, Ui } from "@/content/dictionary";
 import type { StackLevel } from "@/content/schema";
 import { fill } from "@/lib/fill";
-import { isStill } from "@/lib/motion";
+import { type Frame, packTags, placeTags, type Side, type Tag } from "@/lib/labels";
+import { isStill, MICRO } from "@/lib/motion";
 import { Network, pathBetween, type Spot } from "@/lib/network";
 import { stackEdges } from "@/lib/stack-edges";
 import { signal, trackers } from "@/lib/system";
@@ -22,16 +24,28 @@ export const has = (levels: readonly StackLevel[], filter: Filter) => filter ===
 const TURN = 3400;
 /** O raio do nó cresce com as ligações, como na formação do fundo. */
 const RADII = HUBS.map((_, node) => 3.6 + stackEdges.filter((edge) => edge.includes(node)).length * 0.66);
+/** O menor alvo de um nó, em pixels: o nome dele começa fora desta área, como no CSS. */
+const TAP = 44;
+/** O nó mais alto do grafo leva o nome em cima: embaixo dele passam os dos vizinhos. */
+const HIGHEST = HUBS.reduce<number>((top, [, y], node) => (y > HUBS[top]![1] ? node : top), 0);
+const sideOf = (node: number): Side => (node === HIGHEST ? "above" : "below");
+/** Até onde um nome pode ir: um pouco além da moldura do grafo e, à direita, até a margem da seção. */
+function roomOf(view: HTMLElement): Frame {
+  const { left, top, bottom } = view.getBoundingClientRect();
+  return { left: left - 16, right: view.parentElement!.getBoundingClientRect().right + 16, top: top - 8, bottom: bottom + 8 };
+}
+/** Nome sem lugar por este tempo, em milissegundos: os vizinhos viram de lado para ele caber. */
+const PATIENCE = 500;
 /** Fica fora do filtro: recua para o fundo e quase apaga. */
 const AWAY = { reach: 1.5, depth: -34, presence: 0.1 };
 
 /** Onde cada nó mora. Em pé o grafo se estreita e se alonga; com filtro, quem fica se junta em roda, com a nuvem no meio. */
 function homes(inside: readonly boolean[], center: number, tall: boolean): Spot[] {
-  const base = HUBS.map(([x, y, z]): Spot => (tall ? [(x - 2) * 0.56, y * 1.35, z * 0.6] : [x, y, z]));
+  const base = HUBS.map(([x, y, z]): Spot => (tall ? [(x - 2) * 0.58, y * 1.14 - 2, z * 0.6] : [x, y, z]));
   if (inside.every(Boolean)) return base;
   const angle = ([x, y]: Spot) => Math.atan2(y, x);
   const ring = base.flatMap((_, node) => (inside[node] && node !== center ? node : [])).sort((a, b) => angle(base[a]!) - angle(base[b]!));
-  const [rx, ry] = tall ? [23, 27] : [37, 18];
+  const [rx, ry] = tall ? [23, 23] : [37, 18];
   return base.map(([x, y], node): Spot => {
     if (node === center) return [0, 0, 6];
     if (!inside[node]) return [x * AWAY.reach, y * AWAY.reach, AWAY.depth];
@@ -96,6 +110,7 @@ function turn(orbit: Orbit, seconds: number) {
 export default function StackStage({ stack: { items, levels, links }, text, children }: StackStageProps) {
   const group = useId();
   const layer = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   const chips = useRef<HTMLUListElement>(null);
   const goal = items.findIndex((item) => item.id === "cloud");
   const [filter, setFilter] = useState<Filter>("tudo");
@@ -117,6 +132,30 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
 
   useEffect(() => signal("hot", mask), [mask]);
 
+  // Na foto não há motor que arrume os nomes: eles se acomodam quando ela aparece, muda de tamanho ou acende outro nó.
+  useEffect(() => {
+    const frame = view.current;
+    const photo = frame?.querySelector<HTMLElement>(".frame-still");
+    if (!frame || !photo) return;
+    const names = [...photo.querySelectorAll<HTMLElement>(".graph-tag")];
+    const settle = () => {
+      if (photo.offsetWidth === 0) return;
+      const tags = names.map((name, index): Tag => {
+        const { left, top, width } = name.getBoundingClientRect();
+        const plate = name.firstElementChild as HTMLElement;
+        const rank = index === active ? 2 : Number(path.includes(index));
+        return { x: inside[index] ? left + width / 2 : NaN, y: top + width / 2, gap: width / 2 + 2, width: plate.offsetWidth, height: plate.offsetHeight, rank };
+      });
+      packTags(tags, tags.map((_, index) => sideOf(index)), roomOf(frame)).forEach((side, index) => {
+        names[index]!.dataset.side = side ?? sideOf(index)!;
+        names[index]!.toggleAttribute("data-shy", !side);
+      });
+    };
+    const watcher = new ResizeObserver(settle);
+    watcher.observe(photo);
+    return () => watcher.disconnect();
+  }, [active, inside, path]);
+
   // A fileira acompanha o nó aceso. Só para o lado: a página não se mexe.
   useEffect(() => {
     const chip = chips.current?.children[active] as HTMLElement | undefined;
@@ -125,8 +164,8 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
 
   /* A rede de molas anda no compasso do fundo: o motor desenha os nós onde ela diz, e diz onde eles caíram na tela. */
   useEffect(() => {
-    const node = layer.current;
-    if (!node || isStill()) return;
+    const [node, frame] = [layer.current, view.current];
+    if (!node || !frame || isStill()) return;
     const tall = matchMedia("(max-aspect-ratio: 4/5)").matches;
     const all = items.map(() => true);
     const net = new Network(homes(all, goal, tall), stackEdges);
@@ -138,6 +177,42 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
     // Os três últimos pontos medem, em volta do nó que está na mão, quanto um passo em cada eixo do grafo anda na tela.
     const points: Spot[] = Array.from({ length: count + 3 }, () => [0, 0, 0]);
     const sizes = new Float32Array(count);
+    // Os nomes: o tamanho de cada placa, o lado em que ela está, o que ela prefere e desde quando espera apagada.
+    const names = [...node.children] as HTMLElement[];
+    const tags = names.map((): Tag => ({ x: 0, y: 0, gap: 0, width: 0, height: 0, rank: 0 }));
+    const sides = names.map((_, index) => sideOf(index));
+    let wish = [...sides];
+    const shy = new Float64Array(count);
+    let sought = 0;
+    const plates = new ResizeObserver((entries) => {
+      for (const { target, borderBoxSize } of entries) {
+        const tag = tags[names.indexOf(target.parentElement!)];
+        if (tag) [tag.width, tag.height] = [borderBoxSize[0]!.inlineSize, borderBoxSize[0]!.blockSize];
+      }
+    });
+    for (const name of names) plates.observe(name.firstElementChild!);
+    /** O nome que perdeu o lugar apaga onde está, e só depois acende no lugar novo: nenhum atravessa o nó. */
+    const settle = (now: number) => {
+      const room = roomOf(frame);
+      let placed = placeTags(tags, wish, room);
+      if (now - sought > PATIENCE && placed.some((side, index) => !side && state.inside[index] && shy[index]! > 0 && now - shy[index]! > PATIENCE)) {
+        sought = now;
+        placed = packTags(tags, wish, room);
+      }
+      wish = wish.map((side, index) => placed[index] ?? side);
+      placed.forEach((side, index) => {
+        const waiting = shy[index]!;
+        if (side === sides[index] && !waiting) return;
+        if (!waiting) {
+          shy[index] = now;
+          names[index]!.dataset.shy = "";
+        } else if (side && now - waiting > MICRO) {
+          shy[index] = 0;
+          names[index]!.dataset.side = sides[index] = side;
+          delete names[index]!.dataset.shy;
+        }
+      });
+    };
     let last = performance.now();
     let shade = -1;
     const tracker = {
@@ -180,16 +255,20 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
           HUBS[i]!.forEach((value, axis) => (offsets[i * 4 + axis] = spot[axis]! - value));
           offsets[i * 4 + 3] = presence[i]!;
           if (places.length === 0) continue;
-          const label = node.children[i] as HTMLElement;
+          const label = names[i]!;
           const [x, y, unit] = [places[i * 3]!, places[i * 3 + 1]!, places[i * 3 + 2]!];
+          // Primeiro escolhe lugar o nó aceso, depois o caminho dele, depois quem está mais perto. Fora do filtro, ninguém.
+          const rank = label.dataset.active === "true" ? 3 : label.dataset.hot === "true" ? 2 : Math.min(unit / far, 2) - 1;
+          Object.assign(tags[i]!, { x: state.inside[i] ? x : NaN, y, gap: Math.max(unit * RADII[i]!, TAP / 2) + 2, rank });
           label.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
           if (Math.abs(unit / sizes[i]! - 1) < 0.02) continue;
           // Quem está atrás fica menor, mais apagado e por baixo: é o que faz o giro ser lido como volume.
           sizes[i] = unit;
           label.style.setProperty("--unit", `${unit.toFixed(2)}px`);
           label.style.zIndex = String(Math.round(unit * 100));
-          label.style.opacity = Math.min(0.66 + (unit / far - 1) * 0.9, 1).toFixed(2);
+          label.style.setProperty("--near", Math.min(0.66 + (unit / far - 1) * 0.9, 1).toFixed(2));
         }
+        if (places.length > 0) settle(now);
         const [x, y, z] = points[hand?.node ?? goal]!;
         points[count] = [x + 1, y, z];
         points[count + 1] = [x, y + 1, z];
@@ -201,6 +280,7 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
     const timer = setInterval(tour, TURN);
     return () => {
       trackers.delete(tracker);
+      plates.disconnect();
       clearInterval(timer);
     };
   }, [items, goal]);
@@ -288,7 +368,7 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
           </p>
         </div>
 
-        <div aria-hidden="true" data-anchor="" data-hold="" data-cursor="orbit" {...spin} className="graph-view">
+        <div ref={view} aria-hidden="true" data-anchor="" data-hold="" data-cursor="orbit" {...spin} className="graph-view">
           <FrameStill name="stack">
             {items.map((tech, index) => (
               <span
@@ -296,6 +376,7 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
                 data-hot={path.includes(index)}
                 data-active={index === active}
                 data-off={!inside[index]}
+                data-side={sideOf(index)}
                 style={{ ...spotOf("stack", index), "--r": RADII[index] } as CSSProperties}
                 className="graph-tag"
               >
@@ -303,9 +384,6 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
               </span>
             ))}
           </FrameStill>
-          <p data-quiet="0.8" className="graph-hint">
-            <Icon name="orbit" /> {text.spin}
-          </p>
         </div>
 
         <ul ref={chips} data-quiet="0.8" className="slider-row graph-chips">
@@ -324,24 +402,30 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
             </li>
           ))}
         </ul>
+        <Pager row={chips} version={filter} className="lg:hidden" />
+        <p aria-hidden="true" data-quiet="0.9" className="graph-hint">
+          <Icon name="orbit" className="size-4.5" /> {text.spin}
+        </p>
 
         <div data-quiet="" aria-live={touched ? "polite" : "off"} className="graph-detail">
           <div key={item.id} className="graph-fact">
-            <h3 className="text-[1.25rem] leading-snug font-semibold tracking-tight">{item.name}</h3>
-            <p className="stack-levels">
-              {item.levels.map((level) => (
-                <span key={level} data-level={level} className="level">
-                  {levels[level]}
-                </span>
-              ))}
-            </p>
-            <p className="mt-2">{item.use}</p>
-            <p className="mt-2 text-soft">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 lg:block">
+              <h3 className="text-title leading-snug font-semibold tracking-tight">{item.name}</h3>
+              <p className="stack-levels">
+                {item.levels.map((level) => (
+                  <span key={level} data-level={level} className="level">
+                    {levels[level]}
+                  </span>
+                ))}
+              </p>
+            </div>
+            <p className="mt-2 text-control leading-normal lg:text-base">{item.use}</p>
+            <p className="mt-1.5 text-control leading-normal text-soft lg:mt-2 lg:text-base">
               <strong className="text-ink">{text.goal} </strong>
               {item.goal}
             </p>
           </div>
-          <p className="mt-3 text-mute">{text.path}</p>
+          <p className="mt-3 text-note text-mute">{text.path}</p>
           <ol className="route">
             {path.map((node, order) => (
               <li key={node} style={{ "--ordem": order } as CSSProperties}>
@@ -360,6 +444,7 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
               data-hot={path.includes(index)}
               data-active={index === active}
               data-off={!inside[index]}
+              data-side={sideOf(index)}
               data-cursor="drag"
               {...drag(index)}
               style={{ "--r": RADII[index] } as CSSProperties}

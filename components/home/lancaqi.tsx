@@ -25,7 +25,7 @@ export function LancaQi({ t, item }: { t: Dictionary; item: Project }) {
         <ProjectHead t={t} item={item} inside={t.ui.project.about}>
           {problem && (
             <div data-reveal="" data-quiet="" className="max-w-[42rem] border-ink/14 pb-3 lg:mt-9 lg:border-t lg:pt-5">
-              <h3 className="mb-2 text-[1.1875rem] font-semibold">{problem.title}</h3>
+              <h3 className="mb-2 text-title font-semibold">{problem.title}</h3>
               <TopicText items={problem.items} />
             </div>
           )}
@@ -60,7 +60,7 @@ export function LancaQi({ t, item }: { t: Dictionary; item: Project }) {
                     </div>
                   </div>
                 </div>
-                <figcaption className="mt-3 flex items-center justify-between gap-4 text-base text-mute">
+                <figcaption className="mt-3 flex items-center justify-between gap-4 text-note text-mute">
                   {shot.caption}
                   <button type="button" popoverTarget={ZOOM} className="quiet-button min-h-12 shrink-0 px-4 text-ink lg:hidden">
                     <Icon name="zoom" /> {text.enlarge}

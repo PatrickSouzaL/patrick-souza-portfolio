@@ -4,6 +4,8 @@ import type { ui as pt } from "../ui";
 export const ui = {
   language: "Language",
   skip: "Skip to content",
+  newTab: "opens in a new tab",
+  pager: { previous: "Previous", next: "Next" },
   nav: {
     label: "Main",
     menu: "Menu",
@@ -54,9 +56,8 @@ export const ui = {
     projects: "See the projects",
     contact: "Get in touch",
     lit: "{count} of {total} tests lit",
-    mouse: "Move across the relief and click",
-    touch: "Drag across the relief",
-    complete: "suite green: {total} of {total}",
+    mouse: "Each pin is a test: move across it",
+    touch: "Each pin is a test: swipe across it",
     sensor: { label: "Tilt the scene with your device", on: "sensor on: tilt your device", none: "no sensor: the scene moves on its own" },
   },
   card: {
@@ -112,7 +113,7 @@ export const ui = {
     decided: "Who decided:",
     result: "Score {score} out of 100. {verdict}.",
     criteria: "Your criteria",
-    more: "Preferred, contract, city and salary",
+    more: "Technologies, contract, city and salary",
     source: "Where these scores come from",
     criteriaNote: "Every job is scored by these rules alone. Nothing here goes to the AI.",
     inJob: "In this job: {outcome}.",

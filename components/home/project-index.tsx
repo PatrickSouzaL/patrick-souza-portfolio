@@ -26,10 +26,10 @@ export function ProjectIndex({ t }: { t: Dictionary }) {
               {cases.map((item) => (
                 <li key={item.slug} data-now="true">
                   <span aria-hidden="true" className="thread-node" />
-                  <a href={`#${item.slug}`} className="row-light flex items-center gap-4 py-3 pl-8 lg:py-7 lg:pr-4 lg:pl-11">
+                  <a href={`#${item.slug}`} className="row-light flex items-center gap-3 py-2.5 pl-8 lg:py-6 lg:pr-4 lg:pl-11">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[1.25rem] leading-snug font-semibold tracking-tight lg:text-[1.75rem]">{item.name}</span>
-                      <span className="mt-1 block leading-normal text-soft">{item.tagline}</span>
+                      <span className="block text-title leading-snug font-semibold tracking-tight lg:text-[1.5rem]">{item.name}</span>
+                      <span className="mt-0.5 block text-base leading-normal text-soft">{item.tagline}</span>
                     </span>
                     <span aria-hidden="true" data-tilt="12" className="tilt lg:hidden">
                       {tiles[item.slug]?.(t)}

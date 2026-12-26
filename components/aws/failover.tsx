@@ -77,12 +77,12 @@ export default function Failover({ data }: { data: FailoverData }) {
     <div data-lead="" className="cloud-stage">
       <div data-quiet="" className="cloud-panel">
         <h3 className="display-3">{data.title}</h3>
-        <p className="mt-1.5 text-mute">{data.note}</p>
+        <p className="mt-1.5 text-note text-mute">{data.note}</p>
 
         <ul className="zones">
           {zones.map((name, zone) => (
             <li key={name} data-state={zone === down ? "fora" : down !== NONE && step >= REROUTED ? "tudo" : "metade"}>
-              <p className="font-semibold">{name}</p>
+              <p className="text-base leading-snug font-semibold">{name}</p>
               <p className="zone-load">{label(zone)}</p>
               <span aria-hidden="true" className="zone-bar" style={{ "--share": shareOf(zone) / 100 } as CSSProperties} />
             </li>
@@ -96,9 +96,9 @@ export default function Failover({ data }: { data: FailoverData }) {
               type="button"
               disabled={down !== NONE && zone !== down}
               onClick={() => (zone === down ? restore() : drop(zone))}
-              className="quiet-button min-h-13 gap-2 px-2 py-1 leading-snug font-semibold text-balance lg:gap-1.5 min-[84rem]:text-nowrap"
+              className="quiet-button gap-1.5 px-2 py-1 font-semibold text-balance max-lg:justify-center max-lg:text-control min-[84rem]:text-nowrap"
             >
-              <Icon name={zone === down ? "replay" : "power"} /> {zone === down ? data.restore : fill(data.drop, { zone: name })}
+              <Icon name={zone === down ? "replay" : "power"} className="size-4.5" /> {zone === down ? data.restore : fill(data.drop, { zone: name })}
             </button>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { type PointerEvent, useEffect, useRef } from "react";
 import type { Picture } from "@/content/schema";
 import { gsap } from "@/lib/gsap";
 import { isStill } from "@/lib/motion";
+import { ExternalLink } from "./external-link";
 
 /** Quanto o selo vira, em graus, na borda. */
 const TILT = 12;
@@ -16,7 +17,7 @@ const SLICES = 7;
  * camadas por trás e por cima, recortadas no contorno dela. Com o mouse o selo acompanha o ponteiro; no toque ele segue
  * o dedo; parado, balança devagar, e a película muda de cor com o ângulo, como em um cartão.
  */
-export default function BadgeLink({ badge, href, label }: { badge: Picture; href: string; label: string }) {
+export default function BadgeLink({ badge, href, label, hint }: { badge: Picture; href: string; label: string; hint: string }) {
   const link = useRef<HTMLAnchorElement>(null);
   const turn = useRef<((x: number, y: number) => void) | null>(null);
   const swing = useRef<gsap.core.Timeline | null>(null);
@@ -56,7 +57,7 @@ export default function BadgeLink({ badge, href, label }: { badge: Picture; href
   }
 
   return (
-    <a ref={link} href={href} aria-label={label} onPointerMove={follow} onPointerLeave={() => swing.current?.resume()} className="badge-link block perspective-[42rem]">
+    <ExternalLink ref={link} href={href} hint={hint} aria-label={label} onPointerMove={follow} onPointerLeave={() => swing.current?.resume()} className="badge-link block perspective-[42rem]">
       <span data-lens="onda" className="badge-plate relative block">
         {Array.from({ length: SLICES }, (_, slice) => (
           <span
@@ -72,6 +73,6 @@ export default function BadgeLink({ badge, href, label }: { badge: Picture; href
           <span className="badge-glare" />
         </span>
       </span>
-    </a>
+    </ExternalLink>
   );
 }

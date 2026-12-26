@@ -217,10 +217,11 @@ export default function ApprovalFlow({ queue, steps, attacks, text, title, local
               <span aria-hidden="true" className="flow-node">
                 <Icon name={index === refused ? "cross" : "check"} className="size-4" />
               </span>
-              <div data-slab="" className="flow-slab">
+              {/* A rolagem já pode ter separado as placas quando este código chega: o estilo dela fica. */}
+              <div data-slab="" suppressHydrationWarning className="flow-slab">
                 <div data-tilt="10" data-lean="4" data-quiet="0.9" className="tilt flow-text">
-                  <p className="font-mono text-code text-mute">{step.layer}</p>
-                  <p className="text-[1.1875rem] leading-snug font-semibold">{step.role}</p>
+                  <p className="font-mono text-label text-mute">{step.layer}</p>
+                  <p className="text-[1.125rem] leading-snug font-semibold">{step.role}</p>
                   <p className="flow-more">
                     <span className="flow-detail">{step.detail}</span> <span className="flow-rule">{step.rule}</span>
                   </p>
@@ -263,9 +264,9 @@ export default function ApprovalFlow({ queue, steps, attacks, text, title, local
                   >
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="truncate font-semibold">{item.who}</span>
-                      <span className="shrink-0 font-mono text-[1.1875rem] font-bold tabular-nums">{formatCents(item.cents, locale)}</span>
+                      <span className="shrink-0 font-mono text-[1.0625rem] font-bold tabular-nums">{formatCents(item.cents, locale)}</span>
                     </span>
-                    <span className="flex flex-wrap items-baseline gap-x-2.5 text-base leading-snug text-mute">
+                    <span className="flex flex-wrap items-baseline gap-x-2.5 text-note leading-snug text-mute">
                       {item.kind}
                       <span className="font-mono text-code">{formatDay(item.date, locale)}</span>
                     </span>
@@ -294,12 +295,12 @@ export default function ApprovalFlow({ queue, steps, attacks, text, title, local
                 <input type="number" inputMode="decimal" min={0} max={99999} step={0.01} value={forged} onChange={(event) => setForged(event.target.value)} />
               </label>
               <button type="submit" className="quiet-button">
-                {attacks[0]!.label} <Icon name="arrow" />
+                {attacks[0]!.label} <Icon name="arrow" className="size-5 max-sm:hidden" />
               </button>
             </form>
             {attacks.slice(1).map((attack, index) => (
               <button key={attack.label} type="button" onClick={send(index + 1)} className="quiet-button">
-                {attack.label} <Icon name="arrow" />
+                {attack.label} <Icon name="arrow" className="size-5 max-sm:hidden" />
               </button>
             ))}
           </div>

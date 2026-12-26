@@ -1,5 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
+import { Pager } from "@/components/pager";
 import { Phrase } from "@/components/phrase";
 import { FrameStill } from "@/components/system/frame-still";
 import { fill } from "@/lib/fill";
@@ -35,6 +36,7 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
   const blocks = useMemo(() => folderBlocks(folders), [folders]);
   const root = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const sequence = useRef(new Sequence());
   const [inside, setInside] = useState(NONE);
   const [pointed, setPointed] = useState(NONE);
@@ -183,7 +185,7 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
     <div ref={root} data-lead="" data-warm="" data-scanning={scanning} onKeyDown={escape} className="disk-stage">
       <div data-quiet="" className="disk-title flex flex-wrap items-baseline justify-between gap-x-4">
         <h3 className="display-3">{text.folders}</h3>
-        <p className="text-mute">{text.sample}</p>
+        <p className="text-note text-mute">{text.sample}</p>
       </div>
 
       <div role="img" aria-label={fill(text.map, { count: folders.length })} onPointerMove={follow} onPointerLeave={release} className="city">
@@ -226,7 +228,7 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
           <span className="scan-wall" />
         </div>
       </div>
-      <ul data-quiet="0.9" className="slider-row disk-list">
+      <ul ref={list} data-quiet="0.9" className="slider-row disk-list">
         <li>
           <button type="button" aria-pressed={inside === NONE} onClick={leave} className="chip">
             {text.back}
@@ -249,12 +251,13 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
           </li>
         ))}
       </ul>
+      <Pager row={list} className="lg:hidden" />
 
       <div aria-hidden="true" data-anchor="" className="disk-dock">
         <FrameStill name="disk" />
       </div>
       <div data-quiet="" data-idle={inside === NONE} aria-live="polite" className="folder-detail">
-        <p className="flex items-baseline justify-between gap-4 font-semibold">
+        <p className="flex items-baseline justify-between gap-4 text-base font-semibold">
           {folder.name}
           <span className="font-mono text-code">
             {formatGb(folder.gb, locale)} · {share(folder.gb)}
@@ -262,14 +265,14 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
         </p>
         <ul className="mt-1.5">
           {folder.children.map((child) => (
-            <li key={child.name} className="relative flex items-baseline justify-between gap-4 overflow-clip py-0.5 pl-3 text-base text-soft">
+            <li key={child.name} className="relative flex items-baseline justify-between gap-4 overflow-clip py-0.5 pl-3 text-note text-soft">
               <span aria-hidden="true" className="folder-bar" style={{ transform: `scaleX(${child.gb / folder.gb})` }} />
               <span className="relative min-w-0 truncate font-mono text-code">{child.name}</span>
               <span className="relative shrink-0 pr-2 font-mono text-code text-ink">{formatGb(child.gb, locale)}</span>
             </li>
           ))}
         </ul>
-        {folder.note && <p className="mt-1.5 text-base leading-snug text-soft">{folder.note}</p>}
+        {folder.note && <p className="mt-1.5 text-note leading-snug text-soft">{folder.note}</p>}
       </div>
 
       <div data-quiet="" className="disk-run">
@@ -277,11 +280,11 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
           <span data-count="time" className="font-mono font-bold tabular-nums">
             {machine.scan}
           </span>
-          <span data-count="place" className="truncate text-soft">
+          <span data-count="place" className="truncate text-note text-soft">
             {text.scanned}
           </span>
         </p>
-        <button type="button" onClick={scan} className="cta min-h-12 justify-center max-sm:w-full">
+        <button type="button" onClick={scan} className="cta min-h-12 justify-center max-sm:px-4">
           <Icon name="replay" /> {text.run}
         </button>
       </div>
@@ -290,8 +293,8 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
         {kpis.map((kpi) => (
           <div key={kpi.label}>
             <dt>{kpi.label}</dt>
-            <dd className="font-mono text-[1.375rem] leading-tight font-bold tracking-tight tabular-nums lg:text-[1.625rem]">{kpi.value}</dd>
-            <dd className="text-base leading-snug text-mute">{kpi.note}</dd>
+            <dd className="font-mono text-[1.25rem] leading-tight font-bold tracking-tight tabular-nums lg:text-[1.375rem]">{kpi.value}</dd>
+            <dd className="text-note leading-snug text-mute">{kpi.note}</dd>
           </div>
         ))}
       </dl>

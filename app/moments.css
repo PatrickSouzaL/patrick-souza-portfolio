@@ -22,13 +22,13 @@
   }
   .cover-title {
     font-weight: 600;
-    font-size: clamp(2.375rem, 10.5vw, 3rem);
-    line-height: 1.08;
+    font-size: clamp(2rem, 8.4vw, 2.25rem);
+    line-height: 1.12;
     letter-spacing: -0.03em;
 
     @media (min-width: 64rem) {
-      font-size: clamp(3rem, 5.6vw, 5.25rem);
-      letter-spacing: -0.035em;
+      font-size: clamp(2.5rem, 4vw, 3.75rem);
+      line-height: 1.1;
     }
   }
 
@@ -66,7 +66,7 @@
       border-radius: var(--radius-md);
       background: var(--color-phosphor);
       font-family: var(--font-jetbrains), ui-monospace, monospace;
-      font-size: 1.125rem;
+      font-size: 1rem;
       line-height: 1.4;
       text-align: center;
       white-space: nowrap;
@@ -92,6 +92,7 @@
     padding-inline: 0.75rem;
     border: 1px dashed color-mix(in srgb, var(--color-ink) 34%, transparent);
     border-radius: var(--radius-md);
+    font-size: var(--text-note);
     line-height: 1.3;
     color: var(--color-soft);
 
@@ -110,8 +111,11 @@
       outline: 2px solid var(--color-phosphor);
       outline-offset: 2px;
     }
+    /* A placa inclina, e inclinada ela mostra a opção um pouco menor: a folga garante os 44px para o dedo. */
     @media (pointer: coarse) {
-      min-height: 2.75rem;
+      justify-content: center;
+      min-width: 2.875rem;
+      min-height: 2.875rem;
     }
   }
   label.option {
@@ -145,6 +149,7 @@
   }
   .rule {
     flex: none;
+    font-size: var(--text-note);
     color: var(--color-ink);
 
     &[data-level="fatal"] {
@@ -269,8 +274,13 @@
     }
   }
 
-  /* Uma linha de escolhas: no celular ela desliza de lado, de borda a borda, em vez de empilhar. */
+  /*
+   * Uma linha de escolhas: no celular ela desliza de lado, de borda a borda, em vez de empilhar. O lado em que há mais se
+   * desfaz na margem, e quem diz onde ele está é o `Pager`, logo abaixo dela.
+   */
   .slider-row {
+    --from: #000;
+    --to: #000;
     display: flex;
     gap: 0.5rem;
     margin-inline: -1.25rem;
@@ -280,7 +290,14 @@
     scroll-snap-type: x proximity;
     scroll-padding-inline: 1.25rem;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, var(--from), #000 1.25rem, #000 calc(100% - 2.5rem), var(--to));
 
+    &[data-before] {
+      --from: transparent;
+    }
+    &[data-after] {
+      --to: transparent;
+    }
     & > * {
       flex: none;
       scroll-snap-align: start;
@@ -290,6 +307,85 @@
       margin: 0;
       padding: 0;
       overflow: visible;
+      mask-image: none;
+    }
+  }
+
+  /* A posição na fileira: uma régua que anda com o dedo e, quando cada item toma a tela, o número e as duas setas. */
+  .pager {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    &[data-fits="true"] {
+      display: none;
+    }
+    @media (scripting: none) {
+      display: none;
+    }
+  }
+  .pager-track {
+    flex: 1;
+    height: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+    overflow: clip;
+
+    & > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--color-ink);
+    }
+  }
+  .pager-steps {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .pager-count {
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-soft);
+  }
+  .pager-step {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-obsidian-950) 82%, transparent);
+    cursor: pointer;
+
+    & > svg {
+      transition: opacity var(--t-micro) var(--ease-out);
+    }
+    &[aria-disabled="true"] {
+      border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
+      cursor: default;
+
+      & > svg {
+        opacity: 0.35;
+      }
+    }
+    &:active:not([aria-disabled="true"]) {
+      transform: var(--press);
+    }
+  }
+
+  /* As vagas: no celular, uma embaixo da outra, com a nota alinhada à direita. Nenhuma fica cortada na margem. */
+  .demo-jobs {
+    display: grid;
+    gap: 0.375rem;
+
+    @media (min-width: 40rem) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
   }
 
@@ -304,8 +400,8 @@
    */
   .demo-stage {
     --pad: 0.875rem;
-    --step: 0.625rem;
-    --row: 0.625rem;
+    --step: 0.5rem;
+    --row: 0.5rem;
     --line: 2px;
 
     @media (min-width: 80rem) {
@@ -368,7 +464,7 @@
    */
   @media (width < 80rem) {
     .demo-frame {
-      --ring: min(clamp(8.25rem, 42vw, 12rem), 46svh);
+      --ring: min(clamp(8rem, 38vw, 12rem), 46svh);
       position: relative;
     }
     .demo-head {
@@ -384,6 +480,7 @@
     }
     .demo-ask {
       display: block;
+      font-size: 1rem;
       line-height: 1.45;
       font-weight: 600;
     }
@@ -421,6 +518,11 @@
   .demo-reset:not(:empty) {
     margin-top: 0.75rem;
   }
+  /* A régua corre embaixo dos três nomes, no compasso do dedo: é ela que liga a barra às partes que passam embaixo. */
+  .demo-pager {
+    position: absolute;
+    inset: auto 3.5rem 0.25rem 0.375rem;
+  }
 
   /* Antes de caberem lado a lado, as três partes são um carrossel com encaixe, e a barra leva a nota sempre à vista. */
   .demo-bar {
@@ -429,8 +531,8 @@
     top: calc(var(--header) + 0.25rem);
     display: flex;
     gap: 0.375rem;
-    margin-block: 0.75rem 1rem;
-    padding: 0.375rem;
+    margin-block: 0.625rem 0.875rem;
+    padding: 0.375rem 0.375rem 0.625rem;
     border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
     border-radius: var(--radius-md);
     background: var(--color-raised);
@@ -445,7 +547,8 @@
     position: relative;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: min(100%, 26rem);
+    /* A parte seguinte aparece sempre um pouco, na mesma medida: é o que diz que há mais para o lado. */
+    grid-auto-columns: min(100% - 1.5rem, 26rem);
     grid-template-rows: auto 1fr;
     gap: 1rem 0.75rem;
     margin-inline: calc(var(--gutter) * -1);
@@ -530,7 +633,7 @@
       width: min(100%, 25rem, 58svh);
     }
     .hud-score {
-      font-size: clamp(5rem, 8.4vw, 8rem);
+      font-size: clamp(4rem, 6.6vw, 6.5rem);
     }
     .hud-tools {
       position: absolute;
@@ -649,6 +752,7 @@
     padding: 0.3125rem 0.875rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-obsidian-950) 82%, transparent);
+    font-size: var(--text-control);
     font-weight: 600;
 
     &[data-tone="good"] {
@@ -712,13 +816,15 @@
   .meters {
     display: flex;
     gap: 2rem;
+
     & dt {
+      font-size: var(--text-note);
       color: var(--color-soft);
     }
     & dd {
       font-family: var(--font-jetbrains), ui-monospace, monospace;
       font-weight: 700;
-      font-size: 1.375rem;
+      font-size: 1.25rem;
       font-variant-numeric: tabular-nums;
 
       &[data-tone="bad"] {
@@ -735,7 +841,7 @@
         gap: 0.75rem;
       }
       & dd {
-        font-size: 1.625rem;
+        font-size: 1.375rem;
       }
     }
   }
@@ -831,7 +937,7 @@
     place-items: center;
     width: 1.625rem;
     height: 1.625rem;
-    margin-top: 1rem;
+    margin-top: 0.625rem;
     border: 2px solid color-mix(in srgb, var(--color-ink) 52%, var(--color-obsidian-950));
     border-radius: 999px;
     background: var(--color-obsidian-950);
@@ -865,7 +971,7 @@
   }
   /* Uma placa com espessura: duas lâminas atrás da face, que só aparecem quando ela vira. */
   .flow-text {
-    padding: 0.4375rem 2.5rem 0.5rem 0.875rem;
+    padding: 0.625rem 2.5rem 0.625rem 0.875rem;
     border: 1px solid color-mix(in srgb, var(--color-ink) 15%, transparent);
     border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--color-surface) 94%, transparent);
@@ -892,15 +998,29 @@
     [data-state="barrou"] & {
       border-color: var(--color-amber);
     }
+    /* No celular, uma linha por camada: o que ela faz e, à direita, quem faz. A explicação abre embaixo. */
+    @media (width < 64rem) {
+      display: flex;
+      flex-flow: row-reverse wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      column-gap: 0.75rem;
+    }
     @media (min-width: 64rem) {
       height: 100%;
       padding: 0.75rem 1rem 0.875rem;
     }
   }
   .flow-more {
+    flex-basis: 100%;
     margin-top: 0.25rem;
+    font-size: 1rem;
     line-height: 1.5;
     color: var(--color-soft);
+
+    @media (min-width: 64rem) {
+      font-size: var(--text-control);
+    }
   }
   /* A camada inteira é o alvo: no celular ela abre a explicação; no computador, troca a descrição pela regra. */
   .flow-key {
@@ -916,7 +1036,7 @@
   }
   .flow-chevron {
     position: absolute;
-    top: 1.125rem;
+    top: 0.8125rem;
     right: 0.75rem;
     color: var(--color-mute);
     transition: transform var(--t-reveal) var(--ease-out);
@@ -1045,26 +1165,18 @@
 
   .attacks {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
-
-    & .quiet-button {
-      justify-content: space-between;
-      min-height: 2.875rem;
-      padding-inline: 1rem;
-      text-align: left;
-    }
-    @media (min-width: 80rem) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-
-      & > form {
-        grid-column: 1 / -1;
-      }
-    }
   }
   .forge {
     display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     gap: 0.5rem;
+
+    @media (min-width: 64rem) {
+      grid-template-columns: 8.5rem minmax(0, 1fr);
+    }
 
     & > label {
       position: relative;
@@ -1098,27 +1210,33 @@
   /* A resposta tem a altura reservada: o que está embaixo não pula quando ela chega. */
   .verdict {
     display: block;
-    min-height: 4.75rem;
+    min-height: 4.5rem;
+    font-size: 1rem;
     line-height: 1.5;
 
     @media (min-width: 64rem) {
-      min-height: 3.125rem;
+      min-height: 3rem;
+      font-size: var(--text-control);
     }
   }
   /* Janela baixa: tudo se aperta, para o botão e o valor passando pelos portões caberem na mesma tela. */
   @media (min-width: 64rem) and (height < 47rem) {
     .gate-stage {
-      gap: 0.5rem;
-      padding-block: 0.5rem;
+      gap: 0.375rem;
+      padding-block: 0.375rem;
     }
     .flow {
-      --gate: clamp(5.5rem, 16svh, 8rem);
+      --gate: clamp(5rem, 13svh, 8rem);
     }
     .flow-text {
-      padding-block: 0.5rem 0.625rem;
+      padding-block: 0.375rem 0.5rem;
+    }
+    .flow-more {
+      font-size: var(--text-note);
+      line-height: 1.4;
     }
     .desk-part {
-      padding-block: 0.625rem 0.75rem;
+      padding-block: 0.5rem 0.625rem;
 
       /* A resposta fica ao lado do título, e não embaixo dos botões. */
       &:last-child {
@@ -1133,15 +1251,8 @@
       }
     }
     .stack {
-      --height: 4.25rem;
-      --peek: 0.5rem;
-    }
-    .attacks {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-
-      & > form {
-        grid-column: 1 / -1;
-      }
+      --height: 3.75rem;
+      --peek: 0.375rem;
     }
   }
   .verdict-in {
@@ -1166,9 +1277,10 @@
     transform: translateX(7px);
   }
 }
+/* Troca de texto: o novo já entra legível, porque a pessoa pode estar lendo ali. */
 @keyframes verdict-in {
   from {
-    opacity: 0;
+    opacity: var(--floor);
     transform: translateY(calc(var(--shift) / 2));
   }
 }
@@ -1377,11 +1489,11 @@
 
   .folder-label {
     display: none;
-    padding: 0.625rem 0.75rem 0;
-    font-size: 1rem;
-    line-height: 1.25;
+    padding: 0.5rem 0.625rem 0;
+    font-size: var(--text-note);
+    line-height: 1.3;
 
-    @container (min-width: 7.5rem) and (min-height: 6.25rem) {
+    @container (min-width: 6.875rem) and (min-height: 5rem) {
       display: block;
     }
   }
@@ -1423,10 +1535,10 @@
   }
   .cell-label {
     display: none;
-    padding: 0.625rem 0.75rem;
-    font-size: 1rem;
+    padding: 0.5rem 0.625rem;
+    font-size: var(--text-note);
     line-height: 1.3;
-    animation: verdict-in var(--t-reveal) var(--ease-out) 260ms backwards;
+    animation: fade-in var(--t-reveal) var(--ease-out) 260ms backwards;
 
     @container (min-width: 7rem) and (min-height: 3.75rem) {
       display: block;
@@ -1445,6 +1557,7 @@
     border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
     border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--color-obsidian-950) 88%, transparent);
+    font-size: var(--text-control);
     white-space: nowrap;
     cursor: pointer;
 
@@ -1484,18 +1597,21 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 1.25rem;
+    gap: 0.75rem;
+
+    @media (min-width: 64rem) {
+      column-gap: 1.25rem;
+    }
   }
   .disk-reading {
     display: flex;
-    flex: 1 1 11rem;
-    gap: 0.875rem;
+    flex: 1 1 7.5rem;
+    flex-direction: column;
     min-width: 0;
+    line-height: 1.4;
 
     @media (min-width: 64rem) {
-      flex-direction: column;
-      gap: 0;
-      line-height: 1.4;
+      flex-basis: 11rem;
     }
   }
   .kpis {
@@ -1508,6 +1624,7 @@
       border-top: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
     }
     & dt {
+      font-size: var(--text-note);
       line-height: 1.35;
       color: var(--color-soft);
     }
@@ -1568,6 +1685,7 @@
     border: 1px solid color-mix(in srgb, var(--color-ink) 30%, transparent);
     border-radius: var(--radius-md);
     background: color-mix(in srgb, var(--color-obsidian-950) 86%, transparent);
+    font-size: var(--text-label);
     line-height: 1.4;
     white-space: nowrap;
     transition: border-color var(--t-reveal) var(--ease-out);
@@ -1755,6 +1873,7 @@
     }
   }
   .zone-load {
+    font-size: var(--text-note);
     line-height: 1.4;
     color: var(--color-soft);
 
@@ -1785,6 +1904,7 @@
   }
   .cloud-log {
     margin-top: 0.875rem;
+    font-size: 1rem;
     line-height: 1.45;
 
     & > li {
@@ -1876,7 +1996,7 @@
   }
   .graph-title {
     @media (min-width: 64rem) {
-      font-size: clamp(2.5rem, 4.1vw, 4rem);
+      font-size: clamp(2.25rem, 3.2vw, 3rem);
     }
   }
   .graph-filter {
@@ -1892,7 +2012,8 @@
   }
   .graph-view {
     position: relative;
-    height: 20rem;
+    /* O grafo se encaixa pela largura: o que sobra em cima e embaixo é o lugar do nome do nó mais alto e do mais baixo. */
+    height: 19.5rem;
     cursor: grab;
     /* Na vertical o dedo rola a página; na horizontal ele gira o grafo. */
     touch-action: pan-y pinch-zoom;
@@ -1915,14 +2036,17 @@
       margin: 0.5rem 2.25rem 3.5rem 0;
     }
   }
-  /* O convite para girar só existe com a cena no ar, e some depois do primeiro giro. */
+  /*
+   * O convite para girar só existe com a cena no ar, e some depois do primeiro giro. Ele tem uma linha só dele, embaixo do
+   * grafo: por cima, tapava o nome dos nós.
+   */
   .graph-hint {
-    position: absolute;
-    right: 0;
-    bottom: 0;
     display: none;
     align-items: center;
+    justify-self: center;
     gap: 0.5rem;
+    width: fit-content;
+    font-size: var(--text-label);
     line-height: 1.4;
     color: var(--color-soft);
     transition: opacity var(--t-reveal) var(--ease-out);
@@ -1930,8 +2054,14 @@
     [data-field="live"] & {
       display: flex;
     }
-    [data-spun] > & {
+    .graph-view[data-spun] ~ &,
+    .graph-chips:focus-within ~ & {
       opacity: 0;
+    }
+    @media (min-width: 64rem) {
+      grid-area: 1 / 2 / 3 / 3;
+      place-self: end center;
+      min-height: 2.75rem;
     }
   }
   /* Com a cena no ar, os próprios nós são os botões do mouse. A fileira aparece para quem chega pelo teclado. */
@@ -1952,8 +2082,14 @@
   }
   /* A tecnologia da vez se reveza sozinha: o bloco já tem a altura da maior, e a página embaixo não se mexe. */
   .graph-detail {
-    min-height: 19rem;
+    min-height: 18.5rem;
 
+    /* Em português, a partir daqui, o texto mais longo cabe em duas linhas a menos. */
+    @media (24rem <= width < 64rem) {
+      &:lang(pt) {
+        min-height: 16.75rem;
+      }
+    }
     @media (min-width: 64rem) {
       grid-area: 2 / 1;
       padding-top: 1rem;
@@ -1973,6 +2109,7 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
+      font-size: var(--text-control);
       font-weight: 600;
 
       @media (prefers-reduced-motion: no-preference) {
@@ -2000,17 +2137,22 @@
     height: var(--size);
     margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
     border-radius: 999px;
+    opacity: var(--near, 1);
     cursor: grab;
     pointer-events: auto;
     /* Na vertical o dedo rola a página; na horizontal ele puxa o nó. */
     touch-action: pan-y pinch-zoom;
     user-select: none;
 
+    /* O caminho aceso se lê inteiro, mesmo quando passa por trás. */
+    &[data-hot="true"] {
+      opacity: 1;
+    }
     &:active {
       cursor: grabbing;
     }
   }
-  /* O mesmo nó no quadro parado: só o nome, embaixo dele. */
+  /* O mesmo nó no quadro parado: só o nome dele. */
   .graph-tag {
     position: absolute;
     top: var(--y);
@@ -2026,19 +2168,26 @@
     }
     & > span {
       position: absolute;
-      top: calc(100% + 0.25rem);
+      top: calc(100% + 0.125rem);
       left: 50%;
       translate: -50% 0;
-      padding: 0.0625rem 0.5rem;
+      padding: 0.0625rem 0.4375rem;
       border: 1px solid transparent;
       border-radius: var(--radius-md);
       background: color-mix(in srgb, var(--color-obsidian-950) 78%, transparent);
+      font-size: var(--text-label);
       line-height: 1.4;
       white-space: nowrap;
       color: var(--color-soft);
-      transition:
-        color var(--t-micro) var(--ease-out),
-        border-color var(--t-micro) var(--ease-out);
+      transition: opacity var(--t-micro) var(--ease-out);
+    }
+    &[data-side="above"] > span {
+      top: auto;
+      bottom: calc(100% + 0.125rem);
+    }
+    /* Sem lugar livre, o nome espera apagado: nunca dois um por cima do outro. */
+    &[data-shy] > span {
+      opacity: 0;
     }
     &[data-hot="true"] > span {
       border-color: color-mix(in srgb, var(--accent) 70%, transparent);
@@ -2048,12 +2197,6 @@
       background: var(--color-ink);
       color: var(--color-obsidian-950);
       font-weight: 600;
-    }
-    /* No celular só o caminho aceso leva nome: os dez não caberiam. */
-    @media (width < 64rem) {
-      &:not([data-hot="true"]) > span {
-        display: none;
-      }
     }
   }
 
@@ -2116,7 +2259,7 @@
   .portrait {
     position: relative;
     aspect-ratio: 4 / 5;
-    width: 12.5rem;
+    width: 10rem;
     margin-inline: auto;
     /* Na vertical o dedo rola a página; na horizontal ele move a lente. */
     touch-action: pan-y pinch-zoom;
@@ -2155,7 +2298,13 @@
   }
   .about-facts {
     margin-top: 0.75rem;
+    font-size: 1rem;
     line-height: 1.4;
+
+    & dt {
+      font-size: var(--text-note);
+      line-height: 1.6;
+    }
 
     & > div {
       border-top: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
@@ -2172,7 +2321,6 @@
       gap: 1.125rem 2.5rem;
       max-width: 44rem;
       margin-top: 2.25rem;
-      font-size: 1.0625rem;
 
       & > div {
         padding-top: 0.75rem;
@@ -2200,7 +2348,8 @@
     }
   }
   .trail-view,
-  .trail-year {
+  .trail-year,
+  .trail-head {
     display: none;
   }
   /* A foto do cabo tem um marco no meio, como a fileira do celular. No computador os marcos andam com a rolagem. */
@@ -2242,6 +2391,10 @@
     }
   }
   @media (min-width: 64rem) and (min-height: 36rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    /* Aqui os marcos entram e saem pelas bordas da tela: os pinos fora de foco passam atrás deles, e não na frente do texto. */
+    .about {
+      z-index: 14;
+    }
     .trail {
       --pitch: 31.5vw;
       height: calc(100svh + var(--n) * 26svh);
@@ -2280,7 +2433,7 @@
       left: 50%;
       translate: -50% 0;
       font-family: var(--font-mono);
-      font-size: clamp(4rem, 9vw, 8.5rem);
+      font-size: clamp(4rem, 7.5vw, 7rem);
       line-height: 1;
       letter-spacing: -0.04em;
       color: color-mix(in srgb, var(--color-ink) 13%, transparent);
@@ -2298,7 +2451,7 @@
         transform-style: preserve-3d;
       }
       & li {
-        --card: min(31rem, var(--pitch) * 1.3);
+        --card: min(27rem, var(--pitch) * 1.2);
         position: absolute;
         left: calc(var(--i) * var(--pitch) - var(--card) / 2);
         width: var(--card);
@@ -2336,7 +2489,7 @@
   /* Janela baixa: o marco fica mais largo, para o texto caber em menos linhas, e chega mais perto do cabo. */
   @media (min-width: 64rem) and (36rem <= height < 47rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
     .trail-row li {
-      --card: min(38rem, var(--pitch) * 1.8);
+      --card: min(32rem, var(--pitch) * 1.6);
 
       &:nth-child(odd) {
         bottom: 1.75rem;
@@ -2350,7 +2503,21 @@
     .trail {
       --pitch: min(89vw, 24rem);
       margin-top: 1rem;
-      padding-bottom: 2rem;
+      padding-bottom: 1rem;
+    }
+    /* O nome da fileira à esquerda, a posição e as setas à direita. A régua aqui é o próprio cabo, que acende. */
+    .trail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: var(--text-note);
+      line-height: 1.4;
+      color: var(--color-soft);
+
+      & .pager-track {
+        display: none;
+      }
     }
     .trail-stage {
       position: relative;
@@ -2423,7 +2590,7 @@
 
   .contact-title {
     @media (min-width: 64rem) {
-      font-size: clamp(3.5rem, 7.4vw, 7rem);
+      font-size: clamp(3rem, 4.6vw, 4.5rem);
     }
   }
   .contact-desk {
@@ -2452,9 +2619,9 @@
     border-bottom: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
     background: color-mix(in srgb, var(--color-raised) 88%, transparent);
     font-family: var(--font-mono);
-    font-size: 0.9375rem;
+    font-size: var(--text-label);
     line-height: 1.4;
-    color: var(--color-mute);
+    color: var(--color-soft);
 
     & > span {
       width: 0.625rem;
@@ -2476,7 +2643,8 @@
   }
   .invite-cmd {
     font-family: var(--font-mono);
-    line-height: 1.6;
+    font-size: var(--text-code);
+    line-height: 1.7;
     color: var(--color-soft);
 
     &:not(:first-child) {
@@ -2486,6 +2654,10 @@
       content: "$ " / "";
       color: var(--accent);
     }
+  }
+  /* O que ainda vai ser digitado já se lê: só está um pouco mais apagado. */
+  .invite-rest {
+    opacity: var(--floor);
   }
   /* O cursor: um bloco que pisca no fim da última linha. */
   .invite-prompt {
@@ -2527,6 +2699,17 @@
       grid-template-columns: minmax(0, 1fr);
       gap: 0.75rem;
     }
+  }
+  /* O endereço e o botão de copiar moram na mesma placa: um abre o e-mail, o outro só leva o texto. */
+  .channel-email {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 1.125rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 24%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+    font-size: 1rem;
   }
 }
 

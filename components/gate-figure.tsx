@@ -1,5 +1,6 @@
 import type { Dictionary } from "@/content/dictionary";
 import { fill } from "@/lib/fill";
+import { ExternalLink } from "./external-link";
 
 const COLUMNS = 21;
 const PITCH = 20;
@@ -37,26 +38,26 @@ export function GateFigure({ t }: { t: Dictionary }) {
   const refused = full.refusedAt.length;
   return (
     <figure className="grid-12 items-start gap-y-7 lg:gap-y-10">
-      <div className="col-span-8 sm:col-span-5 lg:col-span-3">
+      <div data-quiet="" className="col-span-8 sm:col-span-5 lg:col-span-3">
         <Pins total={sample.total} refusedAt={[]} columns={10} label={fill(text.sampleFigure, sample)} />
-        <p className="mt-3 font-semibold lg:mt-4">{fill(text.sample, sample)}</p>
-        <p className="text-soft">{fill(text.sampleResult, sample)}</p>
+        <p className="mt-3 text-base font-semibold lg:mt-4">{fill(text.sample, sample)}</p>
+        <p className="text-base text-soft">{fill(text.sampleResult, sample)}</p>
       </div>
-      <div className="col-span-12 lg:col-span-5">
+      <div data-quiet="" className="col-span-12 lg:col-span-5">
         <Pins
           total={full.total}
           refusedAt={full.refusedAt}
           columns={COLUMNS}
           label={fill(text.fullFigure, { total: full.total, refused })}
         />
-        <p className="mt-3 font-semibold lg:mt-4">{fill(text.full, { total: full.total })}</p>
-        <p className="text-soft">{fill(text.fullResult, { refused, limit: full.limit })}</p>
+        <p className="mt-3 text-base font-semibold lg:mt-4">{fill(text.full, { total: full.total })}</p>
+        <p className="text-base text-soft">{fill(text.fullResult, { refused, limit: full.limit })}</p>
       </div>
-      <figcaption className="col-span-12 lg:col-span-4">
+      <figcaption data-quiet="" className="col-span-12 lg:col-span-4">
         <p>{fill(text.outcome, seniority)}</p>
-        <a href={source} className="text-link tap mt-1 text-soft">
+        <ExternalLink href={source} hint={t.ui.newTab} className="text-link tap mt-1 text-control text-soft">
           {text.source}
-        </a>
+        </ExternalLink>
       </figcaption>
     </figure>
   );

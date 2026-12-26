@@ -8,7 +8,7 @@ import { center, expectNoSidewaysScroll, jump, openReady, phone, settled } from 
 
 const notebooks = [[1280, 585], [1366, 625]] as const;
 /** A entrada da abertura, da primeira palavra ao cartão. */
-const ENTRANCE = 1800;
+const ENTRANCE = 1200;
 
 /** A faixa livre entre o cabeçalho e a barra de estado. */
 const free = (page: Page) =>
@@ -64,6 +64,11 @@ for (const [width, height] of notebooks) {
         expect(button!.bottom).toBeLessThanOrEqual(bottom);
         // Uma linha só: espremido ao lado do título, ele virava três.
         expect(button!.bottom - button!.top).toBeLessThan(56);
+        // E com o palco encostado no cabeçalho, que é onde a pessoa para para olhar os portões, ele está inteiro à vista.
+        await page.locator(".gate-stage").evaluate((item) => scrollBy({ top: item.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom, behavior: "instant" }));
+        await page.waitForTimeout(250);
+        const [resting] = await edges(page, ".desk-part .cta");
+        expect(resting!.bottom).toBeLessThanOrEqual((await free(page)).bottom - 12);
       });
 
       test("trajetória: o marco do meio cabe entre o cabeçalho e a barra de estado", async ({ page }) => {
