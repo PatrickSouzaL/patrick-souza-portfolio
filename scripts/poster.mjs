@@ -50,7 +50,6 @@ async function studio(width, height, pins) {
       window.field = createField({ canvas: document.querySelector("canvas"), pins, tall, touch: tall, onLost: () => {} });
       window.now = 1000;
       field.resize();
-      field.boot(true);
       window.run = async (state, seconds) => {
         for (let frame = 0; frame < seconds * 60; ) {
           now += 1000 / 60;
@@ -131,7 +130,7 @@ async function docked([name, { screen, cut: [width, height], span, lift, seconds
   return [name, { width, height, spots }];
 }
 
-/** O cartão é a abertura do site, com o relevo aceso e sem menu nem botões. */
+/** O cartão é a abertura do site, sem menu nem botões. */
 async function card(path, file) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true });
   await page.goto(new URL(path, site).href);
@@ -144,11 +143,19 @@ async function card(path, file) {
       .hero-role { font-size: 2.875rem !important }`,
   });
   await page.locator("html[data-field=live]").waitFor();
+  // No cartão o texto está no céu, longe do relevo: sem a máscara de leitura, o cume aparece inteiro.
+  await page.evaluate(() => {
+    for (const text of document.querySelectorAll(".hero [data-quiet]")) text.removeAttribute("data-quiet");
+    dispatchEvent(new Event("resize"));
+  });
   await page.waitForTimeout(3200);
-  await page.mouse.move(420, 520, { steps: 8 });
-  await page.mouse.move(980, 470, { steps: 24 });
-  await page.waitForTimeout(260);
-  await sharp(await page.screenshot()).png({ palette: true, quality: 90 }).toFile(file);
+  // A mão passa pelo relevo durante a foto, e os pinos em volta dela acendem, como para quem visita.
+  let shot;
+  for (let step = 0; step < 60; step += 1) {
+    await page.mouse.move(820 + Math.sin(step / 4) * 110, 455 + Math.cos(step / 4) * 30);
+    if (step === 40) shot = page.screenshot();
+  }
+  await sharp(await shot).png({ palette: true, quality: 90 }).toFile(file);
   console.log(file);
 }
 
