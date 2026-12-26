@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "sistema-vivo": false,
-      "pente-fino": false
+      "pente-fino": false,
+      "celular-por-rolagem": false
     }
   }
 }
