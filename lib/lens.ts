@@ -1,6 +1,5 @@
 import { onFrame } from "./frame";
 import { type Brush, fitCanvas, loadTexture, makeBrush, sourceOf } from "./gl";
-import { FINE } from "./use-media";
 import { savesData, whenIdle } from "./when-idle";
 
 /*
@@ -8,7 +7,8 @@ import { savesData, whenIdle } from "./when-idle";
  *   data-lens="lupa"   uma lente incha debaixo do ponteiro e amplia o que está ali, e o clique solta uma onda.
  *   data-lens="onda"   só as ondas, que nascem onde o ponteiro entra e por onde ele passa.
  * Nas duas a cor se separa onde a luz dobra mais: na borda da lente e na crista da onda. Há uma tela só para a página
- * toda, que muda de moldura: ela entra quando alguém aponta uma imagem e sai quando a última onda se desfaz.
+ * toda, que muda de moldura: ela entra quando alguém aponta uma imagem e sai quando a última onda se desfaz. É só do mouse:
+ * no toque o dedo rola a página, e a imagem com letra miúda tem o botão de ampliar.
  */
 
 /** Quanto a lente amplia, e até que fração do raio o aumento é constante, para dar para ler. */
@@ -16,8 +16,6 @@ const GAIN = 1.75;
 const FLAT = 0.64;
 /** Raio da lente: fração da largura da imagem, com um mínimo e um máximo em pixels. */
 const RADIUS = { share: 0.15, least: 76, most: 136 };
-/** No toque a lente sobe, para o dedo não ficar na frente dela, e espera um pouco antes de sumir. */
-const THUMB = { above: 92, linger: 650 };
 /** Quantas ondas cabem ao mesmo tempo, quanto cada uma vive, em segundos, e a distância percorrida que solta outra. */
 const WAVES = 4;
 const LIFE = 1.25;
@@ -94,7 +92,6 @@ interface Wave {
 export function polish() {
   const hosts = [...document.querySelectorAll<HTMLElement>("[data-lens]")];
   if (hosts.length === 0 || savesData()) return () => {};
-  const touch = !matchMedia(FINE).matches;
   const ended = new AbortController();
   const listen = { signal: ended.signal, passive: true } as const;
 
@@ -118,7 +115,6 @@ export function polish() {
   let size = { width: 1, height: 1 };
   let stop: (() => void) | undefined;
   let last = 0;
-  let leaving: ReturnType<typeof setTimeout> | undefined;
 
   /* ---------- Preparo: a uma tela de distância, com o navegador ocioso ---------- */
 
@@ -174,7 +170,6 @@ export function polish() {
 
   function enter(node: HTMLElement) {
     if (!pictures.has(node)) return void prepare(node);
-    clearTimeout(leaving);
     if (host !== node) {
       leave();
       host = node;
@@ -214,7 +209,7 @@ export function polish() {
     last = now;
     const loupe = host.dataset.lens === "lupa" && hand.in;
     lens.x = approach(lens.x, hand.x, seconds, 18);
-    lens.y = approach(lens.y, hand.y - (touch ? THUMB.above : 0), seconds, 18);
+    lens.y = approach(lens.y, hand.y, seconds, 18);
     lens.power = approach(lens.power, loupe ? 1 : 0, seconds, loupe ? 9 : 11);
     while (waves[0] && (now - waves[0].born) / 1000 >= LIFE) waves.shift();
 
@@ -235,7 +230,7 @@ export function polish() {
     if (waves.length > 0) return;
     if (!hand.in && lens.power < 0.01) return leave();
     // Mouse parado em cima da lente: o último quadro fica na tela, e ninguém redesenha. Enquanto ela abre ou fecha, segue desenhando.
-    if (Math.hypot(lens.x - hand.x, lens.y - hand.y + (touch ? THUMB.above : 0)) > 0.05 || Math.abs((loupe ? 1 : 0) - lens.power) > 0.004) return;
+    if (Math.hypot(lens.x - hand.x, lens.y - hand.y) > 0.05 || Math.abs((loupe ? 1 : 0) - lens.power) > 0.004) return;
     stop?.();
     stop = undefined;
   }
@@ -256,45 +251,25 @@ export function polish() {
   };
   const hostOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>("[data-lens]") : null);
 
-  if (touch) {
-    const follow = (event: TouchEvent) => {
+  addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType === "touch") return;
       const node = hostOf(event.target);
-      const finger = event.touches[0];
-      if (!node || !finger) return;
-      clearTimeout(leaving);
-      point(node, finger.clientX, finger.clientY);
-      if (event.type === "touchstart" && host === node && waves.length === 0) drop(1);
-    };
-    const lift = () => {
-      clearTimeout(leaving);
-      if (hand.in) leaving = setTimeout(release, THUMB.linger);
-    };
-    addEventListener("touchstart", follow, listen);
-    addEventListener("touchmove", follow, listen);
-    addEventListener("touchend", lift, listen);
-    addEventListener("touchcancel", lift, listen);
-  } else {
-    addEventListener(
-      "pointermove",
-      (event) => {
-        if (event.pointerType === "touch") return;
-        const node = hostOf(event.target);
-        if (node) point(node, event.clientX, event.clientY);
-        else if (hand.in) release();
-      },
-      listen,
-    );
-    // A página rolou debaixo do mouse parado.
-    addEventListener("pointerover", (event) => event.pointerType === "mouse" && hand.in && !hostOf(event.target) && release(), listen);
-    addEventListener("pointerdown", (event) => hostOf(event.target) === host && host && (drop(1), wake()), listen);
-    document.documentElement.addEventListener("pointerleave", release, listen);
-  }
+      if (node) point(node, event.clientX, event.clientY);
+      else if (hand.in) release();
+    },
+    listen,
+  );
+  // A página rolou debaixo do mouse parado.
+  addEventListener("pointerover", (event) => event.pointerType === "mouse" && hand.in && !hostOf(event.target) && release(), listen);
+  addEventListener("pointerdown", (event) => hostOf(event.target) === host && host && (drop(1), wake()), listen);
+  document.documentElement.addEventListener("pointerleave", release, listen);
   addEventListener("resize", () => host && measure(host), listen);
 
   return () => {
     ended.abort();
     watcher.disconnect();
-    clearTimeout(leaving);
     leave();
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
   };

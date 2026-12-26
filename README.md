@@ -15,13 +15,18 @@ demonstração interativa, as certificações AWS, um laboratório de PowerShell
 
 - **Um sistema vivo atrás da página.** Um canvas só, em WebGL2 puro e sem biblioteca 3D. São 10.784 pinos, um por teste automatizado do
   Trampo.app e do LançaQi, que mudam de formação conforme a seção: relevo, mostrador da nota, portões, disco, nuvem em duas zonas, grafo e cabo.
-  Parada, a malha fica quieta. Só respondem os pinos em volta do ponteiro ou do dedo, e eles voltam ao repouso em menos de um segundo.
+  Parada, a malha fica quieta. Só respondem os pinos em volta do ponteiro, e eles voltam ao repouso em menos de um segundo.
 - **Algo para mexer em cada seção.** A nota da vaga é refeita quando os critérios mudam. Uma despesa atravessa quatro camadas, e o valor
   inventado é recusado. O mapa do disco abre pasta por pasta. Uma zona da nuvem cai, e a outra assume. O grafo da stack se arrasta e gira.
-- **A rolagem conduz.** GSAP com ScrollTrigger e Lenis chegam depois da abertura e dividem um relógio só com o resto da página.
+- **A rolagem conduz.** GSAP com ScrollTrigger e, no computador, Lenis chegam depois da abertura e dividem um relógio só com o resto da
+  página.
+- **No celular, ela é também quem mexe na cena.** Rolar acende a onda de testes no relevo e monta a formação de cada seção, e nenhuma cena
+  disputa o gesto com a página. A rolagem é a do próprio aparelho, a malha tem um pino para cada quatro testes, e a resolução do fundo desce
+  quando os quadros atrasam e volta quando sobram. O sensor de movimento só entra nas três cenas em que inclinar mostra algo, se a pessoa ligar.
 - **Profundidade e óptica.** Fundo, texto, placas e janelas ficam em planos diferentes, e cada plano responde ao mouse na distância dele. A
-  captura do LançaQi tem uma lupa, os selos ondulam, e a foto ganha volume com um mapa de profundidade. No celular quem faz isso é o dedo, e o
-  sensor de movimento só entra se a pessoa ligar.
+  captura do LançaQi tem uma lupa, os selos ondulam, e a foto ganha volume com um mapa de profundidade.
+- **Um painel que espera a leitura.** Ao lado da lista de projetos e do mapa do disco, apontar mostra a prévia, o mouse vai até ela sem que
+  suma, e um clique a fixa. O teclado faz o mesmo.
 - **O texto vem primeiro.** Uma máscara apaga o fundo atrás de cada bloco de leitura, e um teste mede o contraste na página inteira. Com
   movimento reduzido, sem JavaScript ou sem placa de vídeo, ficam fotos da mesma cena, com os rótulos no lugar.
 - **No celular, tópicos.** Cada seção abre com o resumo e a parte interativa. O detalhe fica em acordeões, e o texto está todo no HTML.
@@ -93,14 +98,20 @@ demos, the AWS certifications, a PowerShell lab and a career timeline. Everythin
 
 - **A living system behind the page.** A single canvas in plain WebGL2, with no 3D library. It holds 10,784 pins, one per automated test in
   Trampo.app and LançaQi, and they change formation with each section: relief, score dial, gates, disk, a cloud across two zones, graph and cable.
-  At rest, the mesh stays still. Only the pins around the pointer or the finger respond, and they settle back in less than a second.
+  At rest, the mesh stays still. Only the pins around the pointer respond, and they settle back in less than a second.
 - **Something to play with in every section.** The job score is worked out again when the criteria change. An expense crosses four layers, and
   a made-up amount is refused. The disk map opens folder by folder. One cloud zone goes down, and the other takes over. The stack graph can be
   dragged and rotated.
-- **Scrolling leads.** GSAP with ScrollTrigger and Lenis arrive after the opening and share a single clock with the rest of the page.
+- **Scrolling leads.** GSAP with ScrollTrigger and, on the computer, Lenis arrive after the opening and share a single clock with the rest of
+  the page.
+- **On the phone, it also moves the scene.** Scrolling lights the wave of tests across the relief and builds the formation of each section, and
+  no scene competes with the page for the gesture. The scroll is the device's own, the mesh has one pin for every four tests, and the resolution
+  of the background drops when frames run late and comes back when there is room. The motion sensor only joins in on the three scenes where
+  tilting shows something, if the visitor turns it on.
 - **Depth and optics.** Background, text, plates and windows sit on different planes, and each plane answers the mouse at its own distance. The
-  LançaQi screenshot has a magnifying lens, the badges ripple, and the photo gains volume from a depth map. On the phone a finger does the
-  job, and the motion sensor only joins in if the visitor turns it on.
+  LançaQi screenshot has a magnifying lens, the badges ripple, and the photo gains volume from a depth map.
+- **A panel that waits for the reader.** Next to the project list and the disk map, pointing shows the preview, the mouse can travel to it
+  without losing it, and a click pins it. The keyboard does the same.
 - **Text comes first.** A mask dims the background behind every block of text, and a test measures contrast down the whole page. With reduced
   motion, without JavaScript or without a graphics card, photos of the same scene stay in its place, with the labels where they belong.
 - **Topics on the phone.** Each section opens with its summary and the interactive part. The detail sits in accordions, and all the text is in

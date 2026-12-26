@@ -13,14 +13,13 @@
   /*
    * Quem se move tem camada própria desde o começo, com a página parada. Criada quando a peça entra na tela, a camada
    * obrigaria o navegador a desenhar tudo de novo no meio da rolagem; e, sem ela, a placa que se levanta seria redesenhada
-   * a cada tamanho por que passa.
+   * a cada tamanho por que passa. Só com o mouse: no celular ninguém se move, e cada camada a mais é uma folha que a placa
+   * de vídeo junta a cada quadro. Eram mais de duzentas, e era isso que prendia a rolagem.
    */
-  [data-planes] [data-plane] {
+  [data-planes="mouse"] [data-plane] {
     will-change: translate;
   }
-  [data-planes="mouse"] :is([data-depth], [data-rise], [data-lean]),
-  [data-planes="toque"] [data-tilt],
-  [data-planes] [data-slab] {
+  [data-planes="mouse"] :is([data-depth], [data-rise], [data-lean], [data-slab]) {
     will-change: transform;
   }
 
@@ -54,9 +53,10 @@
 
   .tilt {
     position: relative;
-    transform-style: preserve-3d;
-    /* Na vertical o dedo rola a página; na horizontal ele inclina a placa. */
-    touch-action: pan-y pinch-zoom;
+
+    @media (hover: hover) and (pointer: fine) {
+      transform-style: preserve-3d;
+    }
   }
   .sheen {
     position: absolute;
@@ -66,6 +66,11 @@
     opacity: 0;
     transform: translateZ(1px);
     pointer-events: none;
+
+    /* O brilho é do mouse. No toque ele não existe: deitado sobre o texto, seria só peso. */
+    @media not all and (hover: hover) and (pointer: fine) {
+      display: none;
+    }
 
     & i {
       position: absolute;
@@ -95,17 +100,12 @@
         transform: translateZ(2.5rem);
       }
     }
-    [data-planes="toque"] & {
-      transform: translateZ(1rem);
-    }
   }
 
   /* ---------- A óptica das imagens ---------- */
 
   [data-lens] {
     position: relative;
-    /* Na vertical o dedo rola a página; na horizontal ele leva a lente. */
-    touch-action: pan-y pinch-zoom;
 
     /* A cópia desenhada já está no lugar. */
     &[data-through] > img {
@@ -229,10 +229,13 @@
     pointer-events: none;
     transition: opacity var(--t-sign) var(--ease-out) var(--t-reveal);
 
-    [data-planes] & {
+    [data-planes="mouse"] & {
       opacity: 1;
     }
     @media (prefers-reduced-motion: reduce) {
+      display: none;
+    }
+    @media not all and (hover: hover) and (pointer: fine) {
       display: none;
     }
     @media print {
@@ -281,17 +284,38 @@
     font-size: var(--text-control);
     text-align: left;
   }
-  /* O sensor do aparelho, na linha do contador e na outra ponta: não ocupa altura nenhuma da página. */
-  .quiet-button.hero-sensor {
+  /* No contato os botões são menores que os da página: ali se escolhe entre quatro, com calma. O alvo segue em 44px. */
+  .channels :is(.cta, .quiet-button) {
+    min-height: 2.875rem;
+    padding-inline: 1rem;
+    font-size: 0.9375rem;
+
+    @media (min-width: 64rem) {
+      min-height: 2.75rem;
+      font-size: var(--text-control);
+    }
+  }
+  /* Embaixo dos canais, sobre o relevo que ele inclina. */
+  .quiet-button.contact-tilt {
     position: absolute;
-    top: calc(100svh - var(--status) - 3.875rem);
     right: clamp(1.25rem, 3.6vw, 3.5rem);
+    bottom: 1.25rem;
+  }
+  /* Liga a inclinação do aparelho. Discreto, e só com a cena no ar: sem ela não há o que inclinar. */
+  .quiet-button.tilt-switch {
+    display: none;
+    flex: none;
     justify-content: center;
     width: 2.75rem;
     min-height: 2.75rem;
     padding: 0;
+    border-color: color-mix(in srgb, var(--color-ink) 20%, transparent);
     background: color-mix(in srgb, var(--color-obsidian-950) 72%, transparent);
+    color: var(--color-soft);
 
+    [data-field="live"] & {
+      display: inline-flex;
+    }
     &[aria-pressed="true"] {
       border-color: var(--color-phosphor);
       color: var(--color-phosphor);

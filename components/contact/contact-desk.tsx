@@ -132,10 +132,10 @@ export default function ContactDesk({ lines, text, copy, hint }: ContactDeskProp
       </div>
 
       <div data-plane="8" data-quiet="" className="channels">
-        <ExternalLink data-magnet="" data-channel="linkedin" href={contact.linkedin} hint={hint} onClick={leave} className="cta w-full justify-between gap-2 px-4 whitespace-nowrap sm:px-5">
+        <ExternalLink data-magnet="" data-channel="linkedin" href={contact.linkedin} hint={hint} onClick={leave} className="cta w-full justify-between gap-2 whitespace-nowrap">
           {text.linkedin} <Icon name="external" />
         </ExternalLink>
-        <ExternalLink data-magnet="" data-channel="github" href={contact.github} hint={hint} onClick={leave} className="quiet-button w-full justify-between gap-2 bg-surface px-4 sm:px-5">
+        <ExternalLink data-magnet="" data-channel="github" href={contact.github} hint={hint} onClick={leave} className="quiet-button w-full justify-between gap-2 bg-surface">
           GitHub <Icon name="external" />
         </ExternalLink>
         <div data-magnet="" data-channel="email" className="channel-email col-span-full">

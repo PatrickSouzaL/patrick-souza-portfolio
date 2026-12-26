@@ -45,7 +45,7 @@ export function warmUp() {
   const host = Object.assign(document.createElement("div"), { className: "warm", inert: true });
   host.setAttribute("aria-hidden", "true");
   const room = host.attachShadow({ mode: "closed" });
-  const stage = document.createElement("div");
+  const stage = Object.assign(document.createElement("div"), { className: "warming" });
 
   let movedAt = performance.now();
   for (const type of ["scroll", "pointerdown", "keydown"]) addEventListener(type, () => (movedAt = performance.now()), { signal, passive: true });

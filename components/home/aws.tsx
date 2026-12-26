@@ -40,11 +40,11 @@ export function Aws({ t }: { t: Dictionary }) {
       <div className="shell">
         <div data-warm="" className="cover">
           <Eyebrow t={t} id="aws" />
-          <div data-plane="8" data-quiet="" className="mt-4 lg:mt-7 lg:w-fit">
+          <div data-plane="8" data-quiet="" className="mt-5 lg:mt-7 lg:w-fit">
             <h2 id="aws-titulo" data-title="" className="cover-title">
               {text.title}
             </h2>
-            <p data-reveal="" className="lead mt-2 max-w-[44ch] text-soft lg:mt-4">
+            <p data-reveal="" className="lead mt-3 max-w-[44ch] text-soft lg:mt-4">
               {aws.intro}
             </p>
           </div>
@@ -58,7 +58,7 @@ export function Aws({ t }: { t: Dictionary }) {
                     <BadgeIsland badge={item.badge} href={item.verifyUrl} label={fill(text.verifyOf, { name: item.name })} hint={t.ui.newTab} />
                   </div>
                 </div>
-                <div data-plane="6" data-quiet="" className="over-still mt-3 lg:mt-0">
+                <div data-plane="6" data-quiet="" className="over-still mt-4 lg:mt-0">
                   <h3 className="text-base leading-snug font-semibold text-balance lg:text-title">{item.name}</h3>
                   <p className="mt-1 text-note text-mute max-lg:hidden">
                     {fill(text.dates, { issued: formatDate(item.issuedAt, locale), expires: formatDate(item.expiresAt, locale) })}
@@ -72,8 +72,8 @@ export function Aws({ t }: { t: Dictionary }) {
           </ul>
         </div>
 
-        <div className="mt-5 lg:mt-0">
-          <FailoverIsland data={aws.failover} />
+        <div className="mt-7 lg:mt-0">
+          <FailoverIsland data={aws.failover} tilt={t.ui.system.tilt} />
         </div>
 
         <div data-quiet="" className="exams">

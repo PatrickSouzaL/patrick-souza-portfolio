@@ -4,7 +4,7 @@ import { type PointerEvent, type ReactNode, useEffect, useRef } from "react";
 import { gsap } from "@/lib/gsap";
 import { isStill } from "@/lib/motion";
 import { signal } from "@/lib/system";
-import { STILL, useMedia } from "@/lib/use-media";
+import { FINE, STILL, useMedia } from "@/lib/use-media";
 import { develop } from "./develop";
 
 /** Raio da lente aberta, em fração da largura da foto. */
@@ -14,7 +14,8 @@ const HOLD = 0.75;
 
 /**
  * A foto chega feita de pinos, no fundo vivo, e a imagem desce por cima com uma linha de luz. Depois disso ela tem
- * volume e acompanha o olhar, e o ponteiro, ou o dedo, a desmancha em pinos por onde passa. Quem a desenha é `develop`.
+ * volume: no computador acompanha o olhar, e o mouse a desmancha em pinos por onde passa. No celular quem conduz é a
+ * rolagem: ela faz a imagem descer e depois vira a foto um pouco enquanto atravessa a tela. Quem a desenha é `develop`.
  * Sem ele, a imagem faz o mesmo papel com uma lente redonda; sem a cena no ar, é a foto e pronto.
  */
 export default function Portrait({ depth, children }: { depth?: string; children: ReactNode }) {
@@ -48,9 +49,14 @@ export default function Portrait({ depth, children }: { depth?: string; children
     const context = gsap.context(() => {
       node.dataset.armed = "";
       if (!entrance) return cover();
-      busy.current = true;
       shown.by = 0;
       cover();
+      if (!matchMedia(FINE).matches) {
+        const scrollTrigger = { trigger: node, start: "center 98%", end: "center 64%", scrub: true, onRefresh: cover };
+        gsap.to(shown, { by: 1, ease: "none", onUpdate: cover, scrollTrigger });
+        return;
+      }
+      busy.current = true;
       gsap
         .timeline({ scrollTrigger: { trigger: node, start: "center 78%", end: "bottom top", toggleActions: "play none none reset", onLeaveBack: () => (busy.current = true) } })
         .fromTo(shown, { by: 0 }, { by: 1, duration: 1.9, ease: "power2.inOut", onUpdate: cover }, HOLD)
@@ -73,7 +79,7 @@ export default function Portrait({ depth, children }: { depth?: string; children
   }, [still, depth]);
 
   function look(event: PointerEvent<HTMLDivElement>, power: number) {
-    if (busy.current || isStill()) return;
+    if (event.pointerType !== "mouse" || busy.current || isStill()) return;
     const box = event.currentTarget.getBoundingClientRect();
     const at = { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
     // Quem entra na foto por outro lado não arrasta o rastro desde onde saiu.
@@ -87,9 +93,6 @@ export default function Portrait({ depth, children }: { depth?: string; children
       data-anchor=""
       data-hold=""
       onPointerMove={(event) => look(event, 1)}
-      onPointerDown={(event) => look(event, 1)}
-      onPointerUp={(event) => event.pointerType !== "mouse" && look(event, 0)}
-      onPointerCancel={(event) => look(event, 0)}
       onPointerLeave={(event) => look(event, 0)}
       className="portrait"
     >

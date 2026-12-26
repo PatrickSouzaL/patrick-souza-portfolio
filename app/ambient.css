@@ -31,6 +31,16 @@
   [data-live="sim"][data-turn="2"] li:nth-child(3) > .row-light {
     --lit: 0.6;
   }
+  /* Fixada, a linha continua acesa e a barra fica cheia: não há mais tempo correndo. */
+  [data-pinned="true"][data-turn="0"] li:nth-child(1) > .row-light,
+  [data-pinned="true"][data-turn="1"] li:nth-child(2) > .row-light,
+  [data-pinned="true"][data-turn="2"] li:nth-child(3) > .row-light {
+    --lit: 1;
+
+    & > .turn-bar::before {
+      transform: none;
+    }
+  }
   /* No celular a prova é o selo ao lado do nome: na vez dele, a moldura clareia. */
   .tile {
     position: relative;

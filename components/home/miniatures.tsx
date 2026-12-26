@@ -14,7 +14,7 @@ function Score({ demo, ui }: Dictionary) {
       <p className="font-semibold">{job.title}</p>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <p className="whitespace-nowrap">
-          <span className="font-mono text-[3.5rem] leading-[0.85] font-bold tracking-tighter">{job.score}</span>
+          <span className="font-mono text-[3rem] leading-[0.85] font-bold tracking-tighter">{job.score}</span>
           <span className="ml-2 text-note text-mute">{ui.projects.outOf}</span>
         </p>
         <p className="flex items-center gap-1.5 pb-1 text-control font-semibold whitespace-nowrap text-accent">
@@ -101,7 +101,7 @@ const tile = "tile grid size-14 shrink-0 place-items-center rounded-md border bo
 
 /** No celular não há hover: a prova vira um selo fixo ao lado do nome. */
 export const tiles: Record<string, (t: Dictionary) => ReactNode> = {
-  "trampo-app": ({ demo }) => <span className={`${tile} font-mono text-[1.5rem] font-bold tracking-tighter`}>{demo.jobs[0].score}</span>,
+  "trampo-app": ({ demo }) => <span className={`${tile} font-mono text-[1.375rem] font-bold tracking-tighter`}>{demo.jobs[0].score}</span>,
   lancaqi: () => (
     <span className={`${tile} content-center gap-1.5 p-2.5`}>
       <span className="flex h-3 w-full items-center gap-1.5 text-accent">

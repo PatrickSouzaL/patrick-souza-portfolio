@@ -12,6 +12,8 @@ interface Node {
 }
 
 const PACKETS = [0, 1, 2, 3] as const;
+/** A mesma condição do CSS: abaixo disto a espinha não aparece, e ninguém gasta um quadro com ela. */
+const SHOWN = "(min-width: 80rem) and (min-height: 36rem)";
 /** Voltas por segundo de cada pacote, da primeira seção até onde a leitura está. */
 const PACE = 0.34;
 
@@ -22,10 +24,11 @@ const PACE = 0.34;
 export function Backbone({ nodes, label }: { nodes: readonly Node[]; label: string }) {
   const rail = useRef<HTMLElement>(null);
   const still = useMedia(STILL, true);
+  const shown = useMedia(SHOWN);
 
   useEffect(() => {
     const box = rail.current;
-    if (!box) return;
+    if (!box || !shown) return;
     const fill = box.querySelector<HTMLElement>(".backbone-fill")!;
     const packets = [...box.querySelectorAll<HTMLElement>(".backbone-packet")];
     const links = [...box.querySelectorAll<HTMLElement>("a")];
@@ -78,7 +81,7 @@ export function Backbone({ nodes, label }: { nodes: readonly Node[]; label: stri
       resize.disconnect();
       stop();
     };
-  }, [nodes, still]);
+  }, [nodes, still, shown]);
 
   return (
     <nav ref={rail} aria-label={label} className="backbone">

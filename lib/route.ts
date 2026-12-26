@@ -1,3 +1,5 @@
+import { FINE } from "./use-media";
+
 /**
  * O caminho da página: as seções na ordem em que a rolagem passa por elas, medidas uma vez e refeitas quando a página
  * muda de tamanho. O fundo, o trilho de pacotes e a barra de estado consultam a mesma medida.
@@ -29,12 +31,21 @@ export function survey() {
   });
 }
 
+/** No celular a barra de endereço abre e fecha no meio da rolagem, e só muda a altura da janela: a página é a mesma. */
+let width = 0;
+function resized() {
+  if (innerWidth === width && !matchMedia(FINE).matches) return;
+  width = innerWidth;
+  survey();
+}
+
 export function onRoute(listener: Listener) {
   listeners.add(listener);
   if (!sizes) {
     sizes = new ResizeObserver(survey);
     sizes.observe(document.body);
-    addEventListener("resize", survey);
+    width = innerWidth;
+    addEventListener("resize", resized);
   }
   if (stops.length > 0) listener(stops);
   else survey();

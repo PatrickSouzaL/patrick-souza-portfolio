@@ -20,7 +20,7 @@ export function DiskTool({ t, item }: { t: Dictionary; item: Project }) {
           </div>
         </ProjectHead>
 
-        <div className="mt-5 lg:mt-0">
+        <div className="mt-7 lg:mt-0">
           <ReportIsland report={t.report} text={t.ui.report} locale={t.locale} code={<ToolCode t={t} />} />
         </div>
 

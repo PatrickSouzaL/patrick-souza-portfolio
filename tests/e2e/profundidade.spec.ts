@@ -194,7 +194,32 @@ test("janela aberta por cima: o fundo recua, e volta quando ela fecha", async ({
 test.describe("toque", () => {
   test.use(phone(390, 844));
 
-  test("sem mouse a cena anda sozinha, o dedo inclina, e o sensor só entra com permissão", async ({ page }) => {
+  /** Um dedo de verdade, que desce em cima da cena, puxa a página e fica na tela. Devolve como tirá-lo. */
+  async function pull(page: Page, x: number, y: number, by: number) {
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 12; step += 1) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - (by * step) / 12 }] });
+    return () => touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+
+  test("a página é um plano só: o dedo rola, e nenhuma peça sai do lugar nem ocupa camada própria", async ({ page }) => {
+    await openReady(page, "/");
+    await planes(page, "toque");
+    await expect(page.locator(".pointer-ring, .packet-cursor")).toHaveCount(0);
+    const lift = await pull(page, 200, 600, 280);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(180);
+    const pieces = page.locator("[data-plane], [data-tilt], [data-magnet], [data-depth], [data-rise]");
+    expect(await pieces.count()).toBeGreaterThan(20);
+    expect(await pieces.evaluateAll((items) => items.filter((item) => (item as HTMLElement).style.transform || (item as HTMLElement).style.translate || getComputedStyle(item).willChange !== "auto").length)).toBe(0);
+    await lift();
+    // Nada segura o gesto: em qualquer lugar da cena a rolagem é do navegador.
+    const held = await page.locator("canvas, .hero, .stage, .gate-stage, .cloud-view, .graph-view, .graph-node, .portrait, .badge-link, [data-lens], [data-tilt]").evaluateAll((items) => items.map((item) => getComputedStyle(item).touchAction).filter((value) => value !== "auto"));
+    expect(held).toEqual([]);
+  });
+
+  test("inclinar o aparelho: só nas três cenas que ganham com isso, com um toque só, e vale para as outras", async ({ page }) => {
+    test.slow();
+    await withScene(page);
     await page.addInitScript(() => {
       const heard: string[] = [];
       Object.assign(window, { heard });
@@ -205,37 +230,38 @@ test.describe("toque", () => {
       } as typeof listen;
     });
     await openReady(page, "/");
-    await planes(page, "toque");
-    const name = page.locator(".hero-name");
-    const first = await shift(name);
-    await expect.poll(async () => Math.abs((await shift(name)) - first)).toBeGreaterThan(0.6);
+    await live(page);
+    const { label } = ui.system.tilt;
+    for (const id of ["inicio", "projetos", "trampo-app", "lancaqi", "analise-de-disco", "sobre"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveCount(0);
+    for (const id of ["aws", "stack", "contato"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveCount(1);
     expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
-    await expect(page.locator(".pointer-ring, .packet-cursor")).toHaveCount(0);
 
-    // Dedo na borda direita: tudo o que está perto vai para a esquerda.
-    const touch = await page.context().newCDPSession(page);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 380, y: 420 }] });
-    await expect.poll(() => shift(name)).toBeLessThan(-7);
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const device = await page.context().newCDPSession(page);
+    const hold = (gamma: number) => device.send("DeviceOrientation.setDeviceOrientationOverride", { alpha: 0, beta: 40, gamma });
+    await hold(0);
+    await page.locator("#aws").getByRole("button", { name: label }).click();
+    for (const id of ["aws", "stack", "contato"]) await expect(page.locator(`#${id}`).getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
 
-    const sensor = page.getByRole("button", { name: ui.hero.sensor.label });
-    await expect(sensor).toHaveAttribute("aria-pressed", "false");
-    await touch.send("DeviceOrientation.setDeviceOrientationOverride", { alpha: 0, beta: 40, gamma: 0 });
-    await sensor.click();
-    await expect(sensor).toHaveAttribute("aria-pressed", "true");
-    await touch.send("DeviceOrientation.setDeviceOrientationOverride", { alpha: 0, beta: 40, gamma: 26 });
-    await expect.poll(() => shift(name)).toBeLessThan(-6);
-    await sensor.click();
-    await expect(sensor).toHaveAttribute("aria-pressed", "false");
+    await center(page, ".graph-view");
+    const nodes = () => page.locator(".graph-node").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
+    await page.waitForTimeout(900);
+    const before = await nodes();
+    await hold(26);
+    await expect.poll(async () => Math.max(...(await nodes()).map((x, index) => Math.abs(x - before[index]!))), { timeout: 20_000 }).toBeGreaterThan(24);
+    await page.locator("#stack").getByRole("button", { name: label }).click();
+    await expect(page.locator("#contato").getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("aparelho sem sensor: o botão avisa e sai, e nada mais muda", async ({ page }) => {
+  test("aparelho sem sensor: o botão avisa e sai de todas, e nada mais muda", async ({ page }) => {
+    await withScene(page);
     await openReady(page, "/en");
-    await planes(page, "toque");
-    const sensor = page.getByRole("button", { name: english.hero.sensor.label });
-    await sensor.click();
-    await expect(sensor).toHaveCount(0);
-    await expect(page.locator(".status-bar")).toContainText(english.hero.sensor.none);
+    await live(page);
+    const { label, none } = english.system.tilt;
+    const tilt = page.getByRole("button", { name: label });
+    await expect(tilt).toHaveCount(3);
+    await page.locator("#stack").getByRole("button", { name: label }).click();
+    await expect(tilt).toHaveCount(0);
+    await expect(page.locator(".status-bar")).toContainText(none);
   });
 });
 

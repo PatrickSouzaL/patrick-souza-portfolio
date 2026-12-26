@@ -34,13 +34,13 @@ export function CopyButton({ value, text, className = "", onCopied }: CopyButton
           () => setState("failed"),
         )
       }
-      className={`relative min-h-12 shrink-0 cursor-pointer px-4 text-control text-ink sm:px-5 ${className}`}
+      className={`relative min-h-11 shrink-0 cursor-pointer px-4 text-control text-ink ${className}`}
     >
       <span className="text-link">{state === "failed" ? text.failed : text.idle}</span>
       {/* O aviso cobre o botão em vez de alargá-lo: nada ao lado sai do lugar. */}
       <span aria-live="polite">
         {state === "done" && (
-          <span className="enter absolute inset-y-0 right-0 flex items-center gap-1.5 rounded-md bg-surface px-4 font-semibold tracking-wide uppercase before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-linear-to-l before:from-surface before:to-transparent sm:px-5">
+          <span className="enter absolute inset-y-0 right-0 flex items-center gap-1.5 rounded-md bg-surface px-4 font-semibold tracking-wide uppercase before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-linear-to-l before:from-surface before:to-transparent">
             <Icon name="check" className="size-4.5 text-phosphor" />
             {text.done}
           </span>

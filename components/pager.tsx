@@ -40,6 +40,8 @@ interface PagerProps {
  */
 export function Pager({ row, count, arrows, version, className = "" }: PagerProps) {
   const thumb = useRef<HTMLSpanElement>(null);
+  /** A viagem que a última seta pediu, enquanto a fileira não chega: dois toques seguidos andam dois itens. */
+  const trip = useRef<{ from: number; to: number }>(undefined);
   const [at, setAt] = useState({ index: 0, start: true, end: false, fits: false });
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function Pager({ row, count, arrows, version, className = "" }: PagerProp
     const read = () => {
       const most = list.scrollWidth - list.clientWidth;
       const here = Math.min(Math.max(list.scrollLeft, 0), most);
+      if (trip.current && Math.abs(trip.current.to - here) <= EDGE) trip.current = undefined;
       const away = count ? stops(list).map((stop) => Math.abs(stop - here)) : [0];
       const next = { index: away.indexOf(Math.min(...away)), start: here <= EDGE, end: here >= most - EDGE, fits: most <= EDGE };
       setAt((now) => ((Object.keys(next) as (keyof typeof next)[]).every((key) => now[key] === next[key]) ? now : next));
@@ -58,12 +61,24 @@ export function Pager({ row, count, arrows, version, className = "" }: PagerProp
       thumb.current.style.width = `${share * 100}%`;
       thumb.current.style.transform = `translateX(${(here / most) * (1 / share - 1) * 100}%)`;
     };
+    // A mão que pega a fileira no meio do caminho, ou a viagem que parou antes, valem mais do que o destino.
+    const free = () => {
+      trip.current = undefined;
+    };
+    // O aviso de que a viagem anterior acabou pode chegar com a nova já pedida: nele, a fileira ainda nem saiu do lugar.
+    const stopped = () => {
+      if (trip.current && Math.abs(list.scrollLeft - trip.current.from) > EDGE) free();
+    };
     read();
     list.addEventListener("scroll", read, { passive: true });
+    list.addEventListener("scrollend", stopped);
+    list.addEventListener("pointerdown", free, { passive: true });
     const resized = new ResizeObserver(read);
     resized.observe(list);
     return () => {
       list.removeEventListener("scroll", read);
+      list.removeEventListener("scrollend", stopped);
+      list.removeEventListener("pointerdown", free);
       resized.disconnect();
     };
   }, [row, count, version]);
@@ -71,9 +86,13 @@ export function Pager({ row, count, arrows, version, className = "" }: PagerProp
   function go(way: 1 | -1) {
     const list = row.current;
     if (!list) return;
-    const ahead = stops(list).filter((stop) => (stop - list.scrollLeft) * way > EDGE);
-    const target = ahead.at(way > 0 ? 0 : -1);
-    if (target !== undefined) list.scrollTo({ left: target, behavior: isStill() ? "instant" : "smooth" });
+    const from = trip.current?.to ?? list.scrollLeft;
+    const target = stops(list)
+      .filter((stop) => (stop - from) * way > EDGE)
+      .at(way > 0 ? 0 : -1);
+    if (target === undefined) return;
+    trip.current = { from: list.scrollLeft, to: target };
+    list.scrollTo({ left: target, behavior: isStill() ? "instant" : "smooth" });
   }
 
   return (

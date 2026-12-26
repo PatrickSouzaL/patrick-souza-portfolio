@@ -5,6 +5,7 @@ import { HUBS } from "@/components/field/formations";
 import { Icon } from "@/components/icon";
 import { Pager } from "@/components/pager";
 import { FrameStill, spotOf } from "@/components/system/frame-still";
+import { TiltSwitch } from "@/components/system/tilt-switch";
 import type { StackData, Ui } from "@/content/dictionary";
 import type { StackLevel } from "@/content/schema";
 import { fill } from "@/lib/fill";
@@ -78,6 +79,7 @@ interface Orbit {
 interface StackStageProps {
   stack: StackData;
   text: Ui["stack"];
+  tilt: Ui["system"]["tilt"];
   /** O título da seção, que divide a tela com o grafo. */
   children: ReactNode;
 }
@@ -104,10 +106,11 @@ function turn(orbit: Orbit, seconds: number) {
 /**
  * O grafo da stack é o fundo vivo: dez nós de pinos e os cabos entre eles. Apontar um nó acende o caminho dele até a
  * produção; arrastar um nó puxa os vizinhos pelas molas, e arrastar o vazio gira o grafo em três dimensões; o filtro
- * reorganiza a rede. Os botões embaixo fazem o mesmo por teclado e leitor de tela, e a lista completa, com uso e objetivo
- * de cada tecnologia, está sempre na página.
+ * reorganiza a rede. No toque quem gira é a rolagem, e o dedo só escolhe o nó: arrastar é sempre da página. Os botões
+ * embaixo fazem o mesmo por teclado e leitor de tela, e a lista completa, com uso e objetivo de cada tecnologia, está
+ * sempre na página.
  */
-export default function StackStage({ stack: { items, levels, links }, text, children }: StackStageProps) {
+export default function StackStage({ stack: { items, levels, links }, text, tilt, children }: StackStageProps) {
   const group = useId();
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -303,10 +306,10 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
     if (!has(item.levels, next)) setActive(items.findIndex(({ levels }) => has(levels, next)));
   }
 
-  /** Arrastar o vazio em volta dos nós gira o grafo inteiro, com embalo. */
+  /** Arrastar o vazio em volta dos nós gira o grafo inteiro, com embalo. Só com o mouse: o dedo rola a página. */
   const spin = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.pointerType !== "mouse") return;
       event.currentTarget.setPointerCapture(event.pointerId);
       // Quem já girou não precisa mais do convite, e o revezamento não troca o nó no meio do gesto.
       event.currentTarget.dataset.spun = "";
@@ -336,7 +339,9 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
 
   const drag = (index: number) => ({
     onPointerEnter: (event: PointerEvent) => event.pointerType === "mouse" && !grip.current && show(index),
+    onClick: () => show(index),
     onPointerDown: (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
       show(index);
       event.currentTarget.setPointerCapture(event.pointerId);
       grip.current = { node: index, x: event.clientX, y: event.clientY };
@@ -403,9 +408,14 @@ export default function StackStage({ stack: { items, levels, links }, text, chil
           ))}
         </ul>
         <Pager row={chips} version={filter} className="lg:hidden" />
-        <p aria-hidden="true" data-quiet="0.9" className="graph-hint">
-          <Icon name="orbit" className="size-4.5" /> {text.spin}
-        </p>
+        <div data-quiet="0.9" className="graph-hint">
+          <p aria-hidden="true">
+            <Icon name="orbit" className="size-4.5" />
+            <span className="pointer-coarse:hidden">{text.spin.mouse}</span>
+            <span className="pointer-fine:hidden">{text.spin.touch}</span>
+          </p>
+          <TiltSwitch text={tilt} />
+        </div>
 
         <div data-quiet="" aria-live={touched ? "polite" : "off"} className="graph-detail">
           <div key={item.id} className="graph-fact">

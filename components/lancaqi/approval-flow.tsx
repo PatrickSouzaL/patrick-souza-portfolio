@@ -221,7 +221,7 @@ export default function ApprovalFlow({ queue, steps, attacks, text, title, local
               <div data-slab="" suppressHydrationWarning className="flow-slab">
                 <div data-tilt="10" data-lean="4" data-quiet="0.9" className="tilt flow-text">
                   <p className="font-mono text-label text-mute">{step.layer}</p>
-                  <p className="text-[1.125rem] leading-snug font-semibold">{step.role}</p>
+                  <p className="text-item leading-snug font-semibold">{step.role}</p>
                   <p className="flow-more">
                     <span className="flow-detail">{step.detail}</span> <span className="flow-rule">{step.rule}</span>
                   </p>
@@ -264,7 +264,7 @@ export default function ApprovalFlow({ queue, steps, attacks, text, title, local
                   >
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="truncate font-semibold">{item.who}</span>
-                      <span className="shrink-0 font-mono text-[1.0625rem] font-bold tabular-nums">{formatCents(item.cents, locale)}</span>
+                      <span className="shrink-0 font-mono text-base font-bold tabular-nums">{formatCents(item.cents, locale)}</span>
                     </span>
                     <span className="flex flex-wrap items-baseline gap-x-2.5 text-note leading-snug text-mute">
                       {item.kind}

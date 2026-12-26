@@ -6,7 +6,7 @@ import { decodePhone, formatPhone } from "@/lib/phone";
 import { ExternalLink } from "./external-link";
 import { Icon } from "./icon";
 
-const button = "quiet-button w-full justify-between gap-2 bg-surface px-4 sm:px-5";
+const button = "quiet-button w-full justify-between gap-2 bg-surface";
 
 /**
  * O número só existe na página depois do clique. Antes disso, o HTML e o código têm a forma embaralhada. O primeiro clique
@@ -26,7 +26,7 @@ export function WhatsAppButton({ payload, text, hint }: { payload: string; text:
       {digits ? (
         <ExternalLink ref={link} href={`https://wa.me/${digits}`} hint={hint} className={button}>
           <span>
-            WhatsApp <span className="ml-1.5 font-mono whitespace-nowrap">{formatPhone(digits)}</span>
+            WhatsApp <span className="channel-number">{formatPhone(digits)}</span>
           </span>
           <Icon name="external" />
         </ExternalLink>

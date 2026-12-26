@@ -1,10 +1,12 @@
 import { onFrame } from "./frame";
 import { isStill } from "./motion";
+import { FINE } from "./use-media";
 
 /*
  * A onda em cima de HTML vivo, onde não dá para usar uma textura: um filtro SVG empurra os pixels do bloco para fora de
  * um anel que cresce, e cada cor anda uma distância um pouco diferente. Dura menos de um segundo e não deixa rastro: o
- * filtro só existe enquanto a onda passa, e o texto por baixo continua texto.
+ * filtro só existe enquanto a onda passa, e o texto por baixo continua texto. No celular ela não passa: refazer o bloco
+ * inteiro a cada quadro é mais do que a placa dele dá conta sem travar a rolagem.
  */
 
 /** Lado do mapa do anel, em pixels, e a faixa do raio que ele ocupa. */
@@ -105,7 +107,7 @@ interface WaveOptions {
 
 /** Passa uma onda pelo bloco, no lugar da que estiver passando. */
 export function wave(node: HTMLElement | null | undefined, { x = 0.5, y = 0, force = 34, duration = 640 }: WaveOptions = {}) {
-  if (!node || isStill() || node.offsetWidth === 0) return;
+  if (!node || isStill() || !matchMedia(FINE).matches || node.offsetWidth === 0) return;
   running?.end();
   const crest = (filter ??= build(ID));
   const [width, height] = [node.offsetWidth, node.offsetHeight];

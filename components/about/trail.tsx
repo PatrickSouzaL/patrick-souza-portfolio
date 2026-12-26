@@ -51,14 +51,11 @@ export default function Trail({ marks, label, pager }: { marks: readonly Mark[];
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let near = false;
     let before = NaN;
+    let pitch = 0;
     let shownYear = "";
     let shownCard: HTMLElement | undefined;
-    const watcher = new IntersectionObserver(([entry]) => (near = entry!.isIntersecting), { rootMargin: "40% 0px" });
-    watcher.observe(box);
 
-    const stop = onFrame(() => {
-      if (!near) return;
-      const pitch = cards[1]!.offsetLeft - cards[0]!.offsetLeft;
+    const paint = () => {
       if (!(pitch > 0)) return;
       let centre: number;
       let front: number;
@@ -92,10 +89,26 @@ export default function Trail({ marks, label, pager }: { marks: readonly Mark[];
         shownYear = current;
         year.current.textContent = current;
       }
-    }, true);
+    };
+
+    const ended = new AbortController();
+    const sizes = new ResizeObserver(() => {
+      pitch = cards[1]!.offsetLeft - cards[0]!.offsetLeft;
+      before = NaN;
+      shownCard = undefined;
+      paint();
+    });
+    sizes.observe(list);
+    const watcher = new IntersectionObserver(([entry]) => (near = entry!.isIntersecting), { rootMargin: "40% 0px" });
+    // Presa, a fileira anda com a página, e ela é lida a cada quadro. Puxada com o dedo, ela mesma avisa quando correu.
+    const stop = swipe ? undefined : onFrame(() => near && paint(), true);
+    if (swipe) row.addEventListener("scroll", paint, { passive: true, signal: ended.signal });
+    else watcher.observe(box);
 
     return () => {
-      stop();
+      stop?.();
+      ended.abort();
+      sizes.disconnect();
       watcher.disconnect();
       // Só o que este código escreveu: a posição de cada marco também mora no estilo dele.
       list.style.removeProperty("transform");

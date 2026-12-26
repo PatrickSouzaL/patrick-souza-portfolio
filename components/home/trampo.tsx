@@ -21,7 +21,7 @@ export function Trampo({ t, item }: { t: Dictionary; item: Project }) {
           <ul data-quiet="" className="parts-row">
             {t.surfaces.map((surface, index) => (
               <li key={surface.name} data-reveal="" data-cascade="">
-                <h3 className="flex items-center gap-3 text-[1.125rem] leading-snug font-semibold">
+                <h3 className="flex items-center gap-3 text-item leading-snug font-semibold">
                   <Icon name={surfaceIcons[index]!} className="size-5 text-accent" /> {surface.name}
                 </h3>
                 <p className="mt-1.5 font-mono text-code text-mute">{surface.tech.join(" · ")}</p>
@@ -31,11 +31,11 @@ export function Trampo({ t, item }: { t: Dictionary; item: Project }) {
           </ul>
         </ProjectHead>
 
-        <div className="mt-4 lg:mt-0">
+        <div className="mt-7 lg:mt-0">
           <TrampoIsland demo={t.demo} text={t.ui.demo} title={trampo.how} />
         </div>
 
-        <div className="grid-12 mt-6 lg:mt-20 lg:gap-y-6">
+        <div className="grid-12 mt-8 lg:mt-20 lg:gap-y-6">
           <div data-reveal="" className="col-span-12 lg:col-span-8">
             <Topics title={trampo.topics} items={item.topics} icons={topicIcons} />
           </div>

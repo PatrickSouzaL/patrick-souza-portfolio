@@ -1,4 +1,4 @@
-import { onFrame } from "./frame";
+import { onFrame, page } from "./frame";
 import { gaze, watchGaze } from "./gaze";
 import { signal } from "./system";
 import { FINE } from "./use-media";
@@ -8,21 +8,21 @@ import { FINE } from "./use-media";
  * pinos fora de foco. No HTML bastam atributos:
  *   data-plane="18"   a peça anda até 18 pixels contra o olhar. Quanto mais perto, maior o número.
  *   data-float="6"    e sobe e desce esses pixels, devagar, mesmo sem ninguém mexer.
- *   data-tilt="8"     a placa vira até 8 graus para quem a aponta ou a toca, com um brilho que segue o ponteiro.
- *   data-lean="4"     e até 4 graus acompanhando o olhar, de longe. No toque toda placa faz isso.
+ *   data-tilt="8"     a placa vira até 8 graus para quem a aponta, com um brilho que segue o ponteiro.
+ *   data-lean="4"     e até 4 graus acompanhando o olhar, de longe.
  *   data-tilts        apontar esta peça inclina a placa que está dentro dela.
+ *   data-rests="true" enquanto valer isto em volta dela, a peça descansa de frente: há alguém lendo ou selecionando texto.
  *   data-magnet       o botão é atraído pelo mouse.
  *   data-speed="1.5"  o pino do primeiro plano passa nessa velocidade da rolagem.
+ *
+ * Tudo isto é do mouse. No toque a página é um plano só: ninguém fica girando peça enquanto o dedo rola, e o navegador
+ * leva a página inteira de uma vez. Lá a profundidade está na cena de trás, que a rolagem conduz.
  */
 
 /** Distância da câmera a uma placa, em pixels. */
 const LENS = 900;
 /** Quanto uma placa apertada afunda, em pixels. */
 const SINK = 18;
-/** No toque, a parte da inclinação que vem do olhar. O resto é do dedo. */
-const AMBIENT = 0.5;
-/** Na tela pequena os planos andam menos: a margem é estreita. */
-const POCKET = 0.6;
 /** De quão perto o botão sente o mouse, quanto do caminho ele percorre e o máximo que sai do lugar, em pixels. */
 const MAGNET = { near: 74, pull: 0.24, most: 10 };
 /** O primeiro plano dá a volta por fora da tela: é a folga acima e abaixo dela, em pixels. */
@@ -58,9 +58,18 @@ interface Piece {
   read?: () => void;
 }
 
-function plane(node: HTMLElement, touch: boolean): Piece {
-  const depth = Number(node.dataset.plane) * (touch ? POCKET : 1);
+const FRONT = { x: 0, y: 0 };
+
+/** Para onde a peça olha: o olhar da página, ou de frente, se em volta dela mandaram descansar. */
+function gazeOf(node: HTMLElement) {
+  const holder = node.closest<HTMLElement>("[data-rests]");
+  return () => (holder?.dataset.rests === "true" ? FRONT : gaze);
+}
+
+function plane(node: HTMLElement): Piece {
+  const depth = Number(node.dataset.plane);
   const float = Number(node.dataset.float ?? 0);
+  const look = gazeOf(node);
   // Quem está perto da câmera responde antes: a diferença de tempo separa os planos tanto quanto a de distância.
   const rate = 3 + Math.min(Math.abs(depth), 40) * 0.12;
   const [x, y] = [new Ease(rate), new Ease(rate)];
@@ -69,7 +78,8 @@ function plane(node: HTMLElement, touch: boolean): Piece {
     node,
     shown: false,
     move(seconds, now) {
-      const busy = [x.to(gaze.x, seconds), y.to(gaze.y, seconds)].includes(true);
+      const goal = look();
+      const busy = [x.to(goal.x, seconds), y.to(goal.y, seconds)].includes(true);
       const up = float ? Math.sin(now / 1500) * float : 0;
       const place = `${(-x.value * depth).toFixed(2)}px ${(-y.value * depth * 0.7 + up).toFixed(2)}px`;
       if (place !== before) node.style.translate = before = place;
@@ -84,9 +94,10 @@ interface Plate extends Piece {
   pressed: boolean;
 }
 
-function plate(node: HTMLElement, touch: boolean): Plate {
+function plate(node: HTMLElement): Plate {
   const most = Number(node.dataset.tilt);
-  const lean = touch ? most * AMBIENT : Number(node.dataset.lean ?? 0);
+  const lean = Number(node.dataset.lean ?? 0);
+  const look = gazeOf(node);
   const [x, y, light, sink] = [new Ease(9), new Ease(9), new Ease(7), new Ease(16)];
   // Dentro de uma cena que já tem perspectiva, a câmera é a dela.
   const lens = node.parentElement && getComputedStyle(node.parentElement).transformStyle === "preserve-3d" ? "" : `perspective(${LENS}px) `;
@@ -102,20 +113,21 @@ function plate(node: HTMLElement, touch: boolean): Plate {
       if (!self.hand) return;
       const box = node.getBoundingClientRect();
       const [px, py] = [((self.hand.x - box.left) / box.width) * 2 - 1, ((self.hand.y - box.top) / box.height) * 2 - 1];
-      // A página rolou e levou a placa embora de baixo do mouse parado. O dedo, esse, continua mandando.
-      if (!touch && Math.max(Math.abs(px), Math.abs(py)) > 1.06) self.hand = null;
+      // A página rolou e levou a placa embora de baixo do mouse parado.
+      if (Math.max(Math.abs(px), Math.abs(py)) > 1.06) self.hand = null;
       [at.x, at.y] = [clamp(px), clamp(py)];
     },
     move(seconds) {
-      const { hand } = self;
+      const ahead = look();
+      const hand = ahead === FRONT ? null : self.hand;
       const share = hand ? 1 : lean / most;
-      const goal = hand ? at : gaze;
+      const goal = hand ? at : ahead;
       // Ao sair, a placa volta mais devagar do que chegou.
       const pace = hand ? seconds : seconds * 0.55;
       const busy = [
         x.to(goal.x * share, pace),
         y.to(goal.y * share, pace),
-        light.to(hand ? 1 : touch ? 0.4 : 0, pace),
+        light.to(hand ? 1 : 0, pace),
         sink.to(hand && self.pressed ? 1 : 0, seconds),
       ].includes(true);
       node.style.transform = `${lens}translateZ(${(-sink.value * SINK).toFixed(1)}px) rotateX(${(-y.value * most).toFixed(2)}deg) rotateY(${(x.value * most).toFixed(2)}deg)`;
@@ -171,27 +183,25 @@ function passer(node: HTMLElement): Piece {
     shown: true,
     move(seconds) {
       const busy = [x.to(gaze.x, seconds), y.to(gaze.y, seconds)].includes(true);
-      const lap = innerHeight + OUTSIDE * 2;
-      const top = ((((start * lap - scrollY * speed) % lap) + lap) % lap) - OUTSIDE - y.value * depth;
+      const lap = page.view + OUTSIDE * 2;
+      const top = ((((start * lap - page.y * speed) % lap) + lap) % lap) - OUTSIDE - y.value * depth;
       const moved = top !== before;
       before = top;
-      if (moved || busy) node.style.transform = `translate3d(${(-x.value * depth).toFixed(1)}px, ${top.toFixed(1)}px, 0) rotate(${(scrollY * speed * 0.02 + start * 90).toFixed(1)}deg)`;
+      if (moved || busy) node.style.transform = `translate3d(${(-x.value * depth).toFixed(1)}px, ${top.toFixed(1)}px, 0) rotate(${(page.y * speed * 0.02 + start * 90).toFixed(1)}deg)`;
       return busy || moved;
     },
   };
 }
 
-/** Liga os planos da página. Devolve como desfazer. */
-export function deepen() {
-  const touch = !matchMedia(FINE).matches;
-  const root = document.documentElement;
+/** Põe as peças para seguir o mouse. Devolve como desfazer. */
+function followMouse() {
   const ended = new AbortController();
   const listen = { signal: ended.signal, passive: true } as const;
   const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
 
   const mouse = { x: -1e4, y: -1e4 };
-  const plates = new Map(all("[data-tilt]").map((node) => [node as Element, plate(node, touch)]));
-  const pieces: Piece[] = [...all("[data-plane]").map((node) => plane(node, touch)), ...plates.values(), ...(touch ? [] : all("[data-magnet]").map((node) => magnet(node, mouse))), ...all("[data-speed]").map(passer)];
+  const plates = new Map(all("[data-tilt]").map((node) => [node as Element, plate(node)]));
+  const pieces: Piece[] = [...all("[data-plane]").map(plane), ...plates.values(), ...all("[data-magnet]").map((node) => magnet(node, mouse)), ...all("[data-speed]").map(passer)];
   const byNode = new Map<Element, Piece>(pieces.map((piece) => [piece.node, piece]));
 
   let stop: (() => void) | undefined;
@@ -206,7 +216,7 @@ export function deepen() {
     for (const piece of pieces) if (piece.shown) piece.read?.();
     let busy = false;
     for (const piece of pieces) if (piece.shown) busy = piece.move(seconds, now) || busy;
-    if (busy || touch) return;
+    if (busy) return;
     stop?.();
     stop = undefined;
   }
@@ -227,8 +237,10 @@ export function deepen() {
 
   const release = watchGaze(nudge);
   addEventListener("scroll", nudge, listen);
+  // Um clique ou uma tecla pode ter mandado uma placa descansar, ou voltar a seguir o mouse.
+  for (const type of ["click", "keydown"] as const) addEventListener(type, nudge, listen);
 
-  /* ---------- Quem a mão está tocando ---------- */
+  /* ---------- Quem o mouse está apontando ---------- */
 
   let held: Plate | undefined;
   const hold = (target: EventTarget | null, x: number, y: number) => {
@@ -246,57 +258,56 @@ export function deepen() {
     held = undefined;
     nudge();
   };
-  if (touch) {
-    const follow = (event: TouchEvent) => {
-      const finger = event.touches[0];
-      if (finger) hold(event.target, finger.clientX, finger.clientY);
-      if (held) held.pressed = event.type === "touchstart";
-    };
-    addEventListener("touchstart", follow, listen);
-    addEventListener("touchmove", follow, listen);
-    addEventListener("touchend", drop, listen);
-    addEventListener("touchcancel", drop, listen);
-  } else {
-    addEventListener(
-      "pointermove",
-      (event) => {
-        if (event.pointerType === "touch") return;
-        [mouse.x, mouse.y] = [event.clientX, event.clientY];
-        hold(event.target, event.clientX, event.clientY);
-      },
-      listen,
-    );
-    // A rolagem também põe outra placa debaixo do mouse parado.
-    addEventListener("pointerover", (event) => event.pointerType === "mouse" && hold(event.target, event.clientX, event.clientY), listen);
-    addEventListener("pointerdown", () => held && ((held.pressed = true), nudge()), listen);
-    addEventListener("pointerup", () => held && ((held.pressed = false), nudge()), listen);
-    root.addEventListener("pointerleave", () => ((mouse.x = mouse.y = -1e4), drop(), nudge()), listen);
-  }
-
-  /* ---------- O plano de cima ---------- */
-
-  // Uma janela que abre por cima da página manda o fundo para longe: ele recua e sai de foco.
-  document.addEventListener(
-    "toggle",
+  addEventListener(
+    "pointermove",
     (event) => {
-      if (event.target instanceof Element && event.target.matches("dialog, [popover]")) signal("veil", (event as ToggleEvent).newState === "open" ? 1 : 0);
+      if (event.pointerType === "touch") return;
+      [mouse.x, mouse.y] = [event.clientX, event.clientY];
+      hold(event.target, event.clientX, event.clientY);
     },
-    { ...listen, capture: true },
+    listen,
   );
+  // A rolagem também põe outra placa debaixo do mouse parado.
+  addEventListener("pointerover", (event) => event.pointerType === "mouse" && hold(event.target, event.clientX, event.clientY), listen);
+  addEventListener("pointerdown", () => held && ((held.pressed = true), nudge()), listen);
+  addEventListener("pointerup", () => held && ((held.pressed = false), nudge()), listen);
+  document.documentElement.addEventListener("pointerleave", () => ((mouse.x = mouse.y = -1e4), drop(), nudge()), listen);
 
-  root.dataset.planes = touch ? "toque" : "mouse";
   wake();
   return () => {
     ended.abort();
     release();
     watcher.disconnect();
     stop?.();
-    delete root.dataset.planes;
-    signal("veil", 0);
     for (const { node } of pieces) {
       node.style.removeProperty("translate");
       node.style.removeProperty("transform");
       node.removeAttribute("data-pulled");
     }
+  };
+}
+
+/** Liga os planos da página. Devolve como desfazer. */
+export function deepen() {
+  const root = document.documentElement;
+  const ended = new AbortController();
+  const mouse = matchMedia(FINE).matches;
+  const release = mouse ? followMouse() : undefined;
+
+  // O plano de cima: uma janela que abre por cima da página manda o fundo para longe, e ele recua e sai de foco.
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target instanceof Element && event.target.matches("dialog, [popover]")) signal("veil", (event as ToggleEvent).newState === "open" ? 1 : 0);
+    },
+    { signal: ended.signal, passive: true, capture: true },
+  );
+
+  root.dataset.planes = mouse ? "mouse" : "toque";
+  return () => {
+    ended.abort();
+    release?.();
+    delete root.dataset.planes;
+    signal("veil", 0);
   };
 }

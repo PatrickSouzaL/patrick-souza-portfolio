@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { approvalQueue, valueFlow } from "../../content/cases.ts";
 import { demoJobs } from "../../content/trampo-demo.ts";
 import { ui } from "../../content/ui.ts";
-import { center, openReady, phone, settled, walk, withScene } from "./apoio.ts";
+import { center, openReady, phone, settled, walk, withScene, zoneButtons } from "./apoio.ts";
 
 /* O sistema em volta das seções: barra de estado, espinha da página, rastro do cursor, relógio único e provas que se revezam. */
 
@@ -40,7 +40,7 @@ for (const [name, options] of sizes) {
 
     test("barra de estado: um aviso por vez, sem cobrir o que já está escrito e sem vazar", async ({ page }) => {
       await openReady(page, "/");
-      const drop = page.locator(".cloud-stage").getByRole("button").first();
+      const drop = zoneButtons(page).first();
       await settled(drop);
       // A cada quadro: quanto cada texto da barra aparece, e se algum passa da borda.
       await page.evaluate(() => {

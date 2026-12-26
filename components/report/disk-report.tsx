@@ -76,7 +76,7 @@ function Hardware({ report: { hardware, slots }, text }: ReportProps) {
               </div>
               <dl className="mt-1.5 flex items-baseline justify-between gap-4 lg:mt-3">
                 <dt className="text-soft">{lead.label}</dt>
-                <dd className="font-mono text-[1.5rem] leading-none font-bold tracking-tight">{lead.value}</dd>
+                <dd className="font-mono text-[1.3125rem] leading-none font-bold tracking-tight">{lead.value}</dd>
               </dl>
               <Ticks share={lead.share} tone={item.status === "ok" ? "accent" : "alerta"} className="mt-2 lg:mt-2.5" />
               <dl className="mt-3 grid grid-cols-[auto_auto_auto] gap-x-2.5 lg:mt-4">

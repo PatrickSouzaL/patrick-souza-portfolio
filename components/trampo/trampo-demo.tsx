@@ -370,7 +370,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
       <p className="sr-only" aria-live="polite">
         {fill(text.result, { score: result.score, verdict: demo.report.labels[result.band] })}
       </p>
-      <figcaption data-quiet="" className="prose-line mt-2 text-control leading-normal text-mute lg:mt-3">
+      <figcaption data-quiet="" className="prose-line mt-2 text-base leading-normal text-mute lg:mt-3">
         <Fold bare title={text.source}>
           <p className="pb-4 lg:pb-0">
             {replay.note} {demo.note}
