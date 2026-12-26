@@ -8,7 +8,7 @@ import type { TerminalText } from "./commands";
 const loadDialog = () => import("./terminal-dialog");
 const TerminalDialog = lazy(loadDialog);
 
-export function TerminalButton({ data, text }: { data: TerminalData; text: TerminalText }) {
+export function TerminalButton({ data, text, hint }: { data: TerminalData; text: TerminalText; hint: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -30,15 +30,15 @@ export function TerminalButton({ data, text }: { data: TerminalData; text: Termi
         onClick={() => setOpen(true)}
         onPointerEnter={loadDialog}
         onFocus={loadDialog}
-        className="quiet-button min-h-11 px-4 text-base max-lg:w-11 max-lg:justify-center max-lg:px-0"
+        className="quiet-button min-h-11 px-3.5 text-control max-lg:w-11 max-lg:justify-center max-lg:px-0"
       >
         <Icon name="terminal" className="size-6 lg:hidden" />
         <span className="max-lg:sr-only">{text.open}</span>
-        <kbd className="hidden font-mono text-code text-mute lg:inline">Ctrl K</kbd>
+        <kbd className="hidden font-mono text-label text-mute lg:inline">Ctrl K</kbd>
       </button>
       {open && (
         <Suspense fallback={null}>
-          <TerminalDialog data={data} text={text} onClose={() => setOpen(false)} />
+          <TerminalDialog data={data} text={text} hint={hint} onClose={() => setOpen(false)} />
         </Suspense>
       )}
     </>

@@ -45,7 +45,7 @@ function SectorStrip({ report: { disk }, text, locale }: ReportProps) {
         ))}
         <span className="scan" />
       </div>
-      <ul className="mt-2.5 flex justify-between gap-x-3 text-base text-soft sm:justify-start sm:gap-x-8">
+      <ul className="mt-2.5 flex justify-between gap-x-3 text-note text-soft sm:justify-start sm:gap-x-8">
         {sectors.map((sector, index) => (
           <li key={sector.label} className="sm:flex sm:items-baseline sm:gap-2">
             <span className="flex items-center gap-2">
@@ -76,20 +76,20 @@ function Hardware({ report: { hardware, slots }, text }: ReportProps) {
               </div>
               <dl className="mt-1.5 flex items-baseline justify-between gap-4 lg:mt-3">
                 <dt className="text-soft">{lead.label}</dt>
-                <dd className="font-mono text-[1.75rem] leading-none font-bold tracking-tight">{lead.value}</dd>
+                <dd className="font-mono text-[1.5rem] leading-none font-bold tracking-tight">{lead.value}</dd>
               </dl>
               <Ticks share={lead.share} tone={item.status === "ok" ? "accent" : "alerta"} className="mt-2 lg:mt-2.5" />
               <dl className="mt-3 grid grid-cols-[auto_auto_auto] gap-x-2.5 lg:mt-4">
                 {others.map((reading) => (
                   <div key={reading.label} className="flex flex-col justify-between border-t border-ink/11 pt-2">
-                    <dt className="text-base leading-snug text-mute">{reading.label}</dt>
+                    <dt className="text-note leading-snug text-mute">{reading.label}</dt>
                     <dd className="mt-0.5 font-mono text-code font-bold whitespace-nowrap">
                       {reading.celsius ? <Drift value={reading.celsius} spread={1} every={2300} format={celsius} /> : reading.value}
                     </dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-2 text-base leading-normal text-mute lg:mt-3">{item.source}.</p>
+              <p className="mt-2 text-note text-mute lg:mt-3">{item.source}.</p>
             </div>
           );
         })}
@@ -101,7 +101,7 @@ function Hardware({ report: { hardware, slots }, text }: ReportProps) {
             <div aria-hidden="true" data-empty={!slot.content} className="dimm">
               {slot.content && Array.from({ length: 8 }, (_, chip) => <span key={chip} />)}
             </div>
-            <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-base">
+            <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-note">
               <span className="font-mono text-code text-mute">{slot.name}</span>
               <span className={slot.content ? "font-semibold" : "text-mute"}>{slot.content ?? text.free}</span>
             </p>
@@ -125,11 +125,11 @@ export function DiskReport(props: ReportProps) {
   return (
     <div className="space-y-3 lg:space-y-4">
       <div ref={telemetry} data-ambient="ilha" className="space-y-3 lg:space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-8 text-base text-mute">
-          <p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-8 text-note text-mute">
+          <p data-quiet="">
             <Phrase text={text.machine} parts={{ host: <Raw>{machine.host}</Raw>, user: <Raw>{machine.user}</Raw> }} />
           </p>
-          <p>
+          <p data-quiet="">
             <Phrase text={text.scan} parts={{ os: machine.os, time: <Raw>{machine.scan}</Raw> }} />
           </p>
         </div>
@@ -137,7 +137,7 @@ export function DiskReport(props: ReportProps) {
         <div className="panel overflow-hidden">
           <div className="p-3.5 sm:p-6">
             <SectorStrip {...props} />
-            <p className="mt-2.5">
+            <p className="prose-line mt-2.5">
               <Phrase text={text.sum} parts={{ listed: <strong>{formatGb(listed, locale)}</strong>, total: formatGb(disk.totalGb, locale) }} />
             </p>
           </div>

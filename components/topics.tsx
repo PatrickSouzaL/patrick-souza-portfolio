@@ -20,7 +20,7 @@ export function Topics({ title, items, icons, layout = "linhas" }: TopicsProps) 
         <ul className={layout === "colunas" ? "topics-pairs" : ""}>
           {items.map((topic, index) => (
             <li key={topic.title} className={`topic-row ${layout === "linhas" ? "lab-row" : ""}`}>
-              <h3 className="flex items-center gap-3.5 text-[1.125rem] font-semibold lg:text-[1.375rem]">
+              <h3 className="flex items-center gap-3.5 text-[1.125rem] font-semibold lg:text-title">
                 <span className="anchor max-lg:hidden">
                   <Icon name={icons[index]!} />
                 </span>

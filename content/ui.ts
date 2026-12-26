@@ -7,6 +7,10 @@ import type { CommandId } from "./schema";
 export const ui = {
   language: "Idioma",
   skip: "Pular para o conteúdo",
+  /** Dito a quem ouve a página, em todo link que sai do portfólio. */
+  newTab: "abre em outra aba",
+  /** As setas das fileiras que correm de lado. */
+  pager: { previous: "Anterior", next: "Próximo" },
   nav: {
     label: "Principal",
     menu: "Menu",
@@ -26,7 +30,7 @@ export const ui = {
     label: "Estado do site",
     states: { starting: "iniciando", running: "operacional", calm: "operacional, modo calmo", offline: "sem rede" },
     services: {
-      inicio: "inicio",
+      inicio: "início",
       projetos: "projetos",
       "trampo-app": "trampo-app",
       lancaqi: "lancaqi",
@@ -59,9 +63,8 @@ export const ui = {
     projects: "Ver os projetos",
     contact: "Falar comigo",
     lit: "{count} de {total} testes acesos",
-    mouse: "Passe o cursor e clique",
-    touch: "Passe o dedo no relevo",
-    complete: "suíte verde: {total} de {total}",
+    mouse: "Cada pino é um teste: passe o cursor",
+    touch: "Cada pino é um teste: passe o dedo",
     /** Só no toque: a cena passa a seguir a inclinação do aparelho. */
     sensor: { label: "Inclinar a cena com o aparelho", on: "sensor ligado: incline o aparelho", none: "sem sensor: a cena segue sozinha" },
   },
@@ -118,7 +121,7 @@ export const ui = {
     decided: "Quem decidiu:",
     result: "Nota {score} de 100. {verdict}.",
     criteria: "Seus critérios",
-    more: "Desejáveis, contrato, cidade e salário",
+    more: "Tecnologias, contrato, cidade e salário",
     source: "De onde vêm estas notas",
     criteriaNote: "A nota de cada vaga usa só estas regras. Nada daqui vai para a IA.",
     inJob: "Nesta vaga: {outcome}.",

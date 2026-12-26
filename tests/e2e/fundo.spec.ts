@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PHONE_SHARE, totalTests } from "../../content/suites.ts";
-import { brightness, center, hideTab, jump, openReady, phone, settled, watchErrors, withScene } from "./apoio.ts";
+import { brightness, center, hideTab, jump, openReady, pages, phone, settled, unfold, watchErrors, withScene } from "./apoio.ts";
 
 type Counted = Window & { draws: number; pins: number; pairs: Set<unknown> };
 
@@ -24,8 +24,21 @@ async function countDraws(page: Page) {
 const field = (page: Page) => page.locator("html");
 const live = (page: Page) => expect(field(page)).toHaveAttribute("data-field", "live", { timeout: process.env.CI ? 60_000 : 15_000 });
 
-/** Quantos testes o relevo diz que estão acesos agora. */
-const lit = (page: Page) => page.locator(".hero-meter-count").evaluate((node) => Number(node.textContent!.split(" ")[0]!.replace(/\D/g, "")));
+/** Quantos testes o relevo diz que estão acesos agora. Em repouso o contador dá lugar ao convite: é zero. */
+const lit = (page: Page) =>
+  page.locator(".hero-meter").evaluate((meter) => (meter.hasAttribute("data-rest") ? 0 : Number(meter.querySelector(".hero-meter-count")!.textContent!.split(" ")[0]!.replace(/\D/g, ""))));
+/** O máximo de pinos que a mão acende de uma vez, até no vaivém mais rápido: ela é uma lanterna, e não um interruptor. */
+const LOCAL = totalTests * 0.1;
+/** Guarda o maior número que o contador mostrou, sem perder o que passa entre uma pergunta e outra. */
+async function watchLit(page: Page) {
+  await page.locator(".hero-meter").evaluate((meter) => {
+    const seen = window as unknown as { most: number };
+    seen.most = 0;
+    const count = meter.querySelector(".hero-meter-count")!;
+    new MutationObserver(() => (seen.most = Math.max(seen.most, Number(count.textContent!.split(" ")[0]!.replace(/\D/g, ""))))).observe(count, { childList: true, characterData: true, subtree: true });
+  });
+  return () => page.evaluate(() => (window as unknown as { most: number }).most);
+}
 
 test.beforeEach(({ page }) => withScene(page));
 
@@ -84,17 +97,50 @@ test("com a aba oculta nada é desenhado, e a cena volta sozinha", async ({ page
   await expect.poll(drawn).toBeGreaterThan(stopped + 1);
 });
 
-test("abertura: o ponteiro levanta o campo, e os testes acendem em cascata", async ({ page }) => {
+test("abertura: parada, a malha fica quieta; só acende em volta do ponteiro, e apaga logo que ele para", async ({ page }) => {
   await page.goto("/");
   await live(page);
-  // A onda de boas-vindas passa e o campo descansa.
-  await page.mouse.move(2, 2);
-  await expect.poll(() => lit(page), { timeout: 40_000, intervals: [400] }).toBeLessThan(totalTests * 0.12);
-  await page.mouse.move(560, 560, { steps: 8 });
+  const most = await watchLit(page);
+  // Sem ninguém mexer, nenhum pino acende sozinho.
+  await page.waitForTimeout(1500);
+  expect(await most()).toBe(0);
+  await expect(page.locator(".hero-meter-hint")).toHaveCSS("opacity", "1");
+  // Um vaivém rápido, que antes acendia a malha inteira.
+  for (let turn = 0; turn < 6; turn += 1) await page.mouse.move(turn % 2 ? 300 : 1000, 560 + (turn % 3) * 40, { steps: 8 });
+  await expect.poll(most, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(() => lit(page), { timeout: process.env.CI ? 20_000 : 1_500, intervals: [100] }).toBe(0);
   await page.mouse.down();
   await page.mouse.up();
-  await expect.poll(() => lit(page), { timeout: 40_000, intervals: [60] }).toBeGreaterThan(totalTests * 0.25);
+  await expect.poll(() => lit(page), { timeout: 20_000, intervals: [30] }).toBeGreaterThan(0);
+  await expect.poll(() => lit(page), { timeout: 20_000, intervals: [100] }).toBe(0);
+  expect(await most()).toBeLessThan(LOCAL);
 });
+
+for (const [name, options] of [["computador", {}], ["celular estreito", phone(360, 780)]] as const) {
+  test.describe(name, () => {
+    test.use(options);
+
+    test("stack: todo nó leva o nome dele, e nenhum nome cobre outro, a dica ou os botões", async ({ page }) => {
+      await openReady(page, "/");
+      await live(page);
+      await center(page, ".graph-view");
+      await expect(page.locator(".graph-nodes")).toHaveCSS("opacity", "1", { timeout: 30_000 });
+      // Quem não acha lugar espera apagado, e logo os vizinhos viram de lado para ele caber.
+      await expect(page.locator(".graph-node[data-shy]")).toHaveCount(0, { timeout: 30_000 });
+      const clash = await page.evaluate(() => {
+        const named = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].filter((item) => item.checkVisibility()).map((item) => ({ text: item.innerText.trim().slice(0, 30), box: item.getBoundingClientRect() }));
+        const plates = named(".graph-node:not([data-shy]) > span");
+        const others = named(".graph-hint, .graph-chips, .graph-filter label");
+        return plates.flatMap((plate, index) =>
+          [...plates.slice(index + 1), ...others]
+            .filter(({ box }) => Math.min(plate.box.right, box.right) - Math.max(plate.box.left, box.left) > 1 && Math.min(plate.box.bottom, box.bottom) - Math.max(plate.box.top, box.top) > 1)
+            .map((other) => `${plate.text} em cima de ${other.text}`),
+        );
+      });
+      expect(clash).toEqual([]);
+    });
+  });
+}
 
 test("stack: o nó arrastado vem na mão, puxa a rede e volta ao lugar", async ({ page }) => {
   await openReady(page, "/");
@@ -148,11 +194,15 @@ async function weakest(page: Page) {
       range.selectNodeContents(walker.currentNode);
       const { x, y, width, height } = range.getBoundingClientRect();
       if (y < 76 || y + height > innerHeight - 48 || x < 0 || x + width > innerWidth || width < 4) continue;
+      // O que passou por baixo da barra presa está coberto, e ninguém lê.
+      const bar = document.elementFromPoint(x + width / 2, y + height / 2)?.closest(".demo-bar");
+      if (bar && !bar.contains(element)) continue;
       found.push({ text: text.slice(0, 40), ink: inkOf(getComputedStyle(element).color), x, y, width, height });
     }
     return found;
   });
-  const sheet = await page.addStyleTag({ content: "main, main * { color: transparent !important; -webkit-text-fill-color: transparent !important; } main .icon, main svg { visibility: hidden !important; }" });
+  // A espinha da página sai da foto: é uma linha na frente de quem entra pela borda, e aqui a conta é do que está atrás da letra.
+  const sheet = await page.addStyleTag({ content: "main, main * { color: transparent !important; -webkit-text-fill-color: transparent !important; } main .icon, main svg, .backbone { visibility: hidden !important; }" });
   const png = (await page.screenshot()).toString("base64");
   await sheet.evaluate((node: Element) => node.remove());
   return page.evaluate(
@@ -183,6 +233,40 @@ async function weakest(page: Page) {
 for (const [name, options] of [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const) {
   test.describe(name, () => {
     test.use(options);
+
+    // As fotos da legibilidade são por amostra: aqui a conta é por texto, em todas as páginas, com tudo aberto.
+    test("leitura: atrás de todo texto que passa sobre a cena há a máscara ou um fundo próprio", async ({ page }) => {
+      test.slow();
+      for (const path of pages) {
+        await openReady(page, path);
+        await unfold(page);
+        const bare = await page.evaluate(() => {
+          const paint = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+          const solid = (color: string) => {
+            paint.clearRect(0, 0, 1, 1);
+            paint.fillStyle = color;
+            paint.fillRect(0, 0, 1, 1);
+            return paint.getImageData(0, 0, 1, 1).data[3]! / 255 > 0.65;
+          };
+          const found: string[] = [];
+          const walker = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const text = walker.currentNode.textContent!.trim();
+            const element = walker.currentNode.parentElement!;
+            if (text.length < 2 || !element.checkVisibility() || element.closest(".sr-only, [aria-hidden=true]")) continue;
+            let node: Element | null = element;
+            while (node && node.tagName !== "BODY" && !node.hasAttribute("data-quiet")) {
+              const { backgroundColor, backgroundImage } = getComputedStyle(node);
+              if (solid(backgroundColor) || backgroundImage.includes("gradient")) break;
+              node = node.parentElement;
+            }
+            if (!node || node.tagName === "BODY") found.push(text.slice(0, 50));
+          }
+          return found;
+        });
+        expect(bare, path).toEqual([]);
+      }
+    });
 
     // Em terços da página, para correrem ao mesmo tempo.
     for (const part of [0, 1, 2]) test(`legibilidade, parte ${part + 1} de 3: o texto tem contraste pleno sobre o fundo vivo`, async ({ page, browser }) => {
@@ -235,9 +319,11 @@ test.describe("celular", () => {
     await live(page);
     expect(await pins()).toBe(totalTests / PHONE_SHARE);
     expect(await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth)).toBeLessThanOrEqual(1.5);
-    await expect.poll(() => lit(page), { timeout: 40_000, intervals: [400] }).toBeLessThan(totalTests * 0.12);
-    await page.touchscreen.tap(200, 400);
-    await expect.poll(() => lit(page), { timeout: 40_000, intervals: [60] }).toBeGreaterThan(totalTests * 0.2);
+    const most = await watchLit(page);
+    await page.touchscreen.tap(200, 480);
+    await expect.poll(most, { timeout: 40_000, intervals: [60] }).toBeGreaterThan(0);
+    await expect.poll(() => lit(page), { timeout: 40_000, intervals: [100] }).toBe(0);
+    expect(await most()).toBeLessThan(LOCAL);
   });
 
   test("Trampo.app: o anel da nota acende até a nota, sem o texto ao lado o apagar", async ({ page }) => {

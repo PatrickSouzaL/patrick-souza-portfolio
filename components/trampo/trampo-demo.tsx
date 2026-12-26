@@ -3,6 +3,7 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Fold } from "@/components/fold";
 import { Icon } from "@/components/icon";
+import { Pager } from "@/components/pager";
 import type { DemoData, Ui } from "@/content/dictionary";
 import { fill } from "@/lib/fill";
 import { fly } from "@/lib/fly";
@@ -244,14 +245,14 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
     <JobPage key="vaga" text={text} job={job} />,
     <div key="nota">
       <ExtensionPopup demo={demo} text={text} job={job} result={result} pointed={pointed} />
-      <p className="mt-4 text-base text-soft">
+      <p className="mt-4 text-control text-soft">
         <strong className="text-ink">{text.decided}</strong> {job.route}
       </p>
     </div>,
   ];
 
   const reset = changed && (
-    <button type="button" onClick={restore} className="text-link tap text-base">
+    <button type="button" onClick={restore} className="text-link tap text-control">
       {text.reset}
     </button>
   );
@@ -270,10 +271,10 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
             </p>
           </div>
           <fieldset data-quiet="" className="demo-pick">
-            <legend className="mb-2 font-semibold">{text.choose}</legend>
-            <div className="slider-row">
+            <legend className="mb-2 text-base font-semibold">{text.choose}</legend>
+            <div className="demo-jobs">
               {jobs.map((item) => (
-                <label key={item.id} className="choice min-h-12 justify-between gap-3">
+                <label key={item.id} className="choice justify-between gap-3">
                   <input type="radio" name={group} value={item.id} checked={item.id === job.id} onChange={(event) => choose(item.id, event.target.closest("label"))} />
                   {item.label}
                   <span className="font-mono font-bold tabular-nums">{rateJob(item.facts, settings).score}</span>
@@ -297,6 +298,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
               <Icon name="replay" />
               <span className="sr-only">{replay.label}</span>
             </button>
+            <Pager row={track} count={parts.length} className="demo-pager" />
           </div>
 
           {/* O mostrador fica dentro do anel de cem pinos do fundo, que acende na mesma conta. */}
@@ -306,7 +308,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
                 <span data-score="" className="hud-score">
                   {result.score}
                 </span>
-                <span className="block text-soft">{text.outOf}</span>
+                <span className="block text-note text-soft">{text.outOf}</span>
               </p>
               <p aria-hidden="true" key={result.band} data-tone={result.fatal || result.band === "foge" ? "bad" : result.score >= 75 ? "good" : "plain"} className="hud-verdict enter">
                 {demo.report.labels[result.band]}
@@ -314,7 +316,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
             </div>
             {/* Cada execução deixa a nota que deu. Mesma vaga, mesma nota. */}
             <div className="hud-tools">
-              <button type="button" onClick={again} className="quiet-button min-h-11 bg-obsidian-950/80 px-4 text-base font-semibold text-ink">
+              <button type="button" onClick={again} className="quiet-button min-h-11 bg-obsidian-950/80 px-4 text-control font-semibold text-ink">
                 <Icon name="replay" /> {replay.label}
               </button>
               {reset}
@@ -349,7 +351,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
                       </>
                     )}
                   </h4>
-                  <p className="mt-1 leading-normal text-soft">{item.text}</p>
+                  <p className="mt-1 text-base leading-normal text-soft">{item.text}</p>
                 </div>
                 <div
                   data-quiet=""
@@ -368,7 +370,7 @@ export default function TrampoDemo({ demo, text, title }: TrampoDemoProps) {
       <p className="sr-only" aria-live="polite">
         {fill(text.result, { score: result.score, verdict: demo.report.labels[result.band] })}
       </p>
-      <figcaption data-quiet="" className="mt-2 max-w-[88ch] text-base text-mute lg:mt-3">
+      <figcaption data-quiet="" className="prose-line mt-2 text-control leading-normal text-mute lg:mt-3">
         <Fold bare title={text.source}>
           <p className="pb-4 lg:pb-0">
             {replay.note} {demo.note}

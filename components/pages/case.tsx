@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EvidenceList } from "@/components/evidence-list";
+import { ExternalLink } from "@/components/external-link";
 import { ForgeDemo } from "@/components/forge-demo";
 import { GateFigure } from "@/components/gate-figure";
 import { Icon } from "@/components/icon";
@@ -34,21 +35,21 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
       <article data-stop={item.slug} data-scene={scenes[item.figure]} className="relative isolate">
         <SceneStill scene={scenes[item.figure]} eager />
         <header className="shell pt-28 md:pt-40 lg:pt-44">
-          <h1 data-quiet="" data-plane="12" className="display-1 w-fit">
+          <h1 data-quiet="" data-plane="12" className="display-1 relative z-1 w-fit">
             {item.name}
           </h1>
           <div className="grid-12 mt-6 gap-y-10">
-            <div data-quiet="" data-plane="5" className="col-span-12 lg:col-span-7">
-              <p className="lead">{item.definition}</p>
-              <p className="status mt-4">{item.status}</p>
+            <div data-quiet="" data-plane="5" className="over-still col-span-12 lg:col-span-7">
+              <p className="prose-line lead">{item.definition}</p>
+              <p className="status prose-line mt-4 text-note">{item.status}</p>
               <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
-                <a data-magnet="" href={item.links.repo} className="cta">
+                <ExternalLink data-magnet="" href={item.links.repo} hint={t.ui.newTab} className="cta">
                   {text.code} <Icon name="external" />
-                </a>
+                </ExternalLink>
                 {item.links.live && (
-                  <a data-magnet="" href={item.links.live.href} className="quiet-button">
+                  <ExternalLink data-magnet="" href={item.links.live.href} hint={t.ui.newTab} className="quiet-button">
                     {item.links.live.label} <Icon name="external" />
-                  </a>
+                  </ExternalLink>
                 )}
               </div>
             </div>
@@ -82,17 +83,17 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
                 </div>
               </div>
             </div>
-            <figcaption data-quiet="" className="mt-4 text-base text-mute">
+            <figcaption data-quiet="" className="mt-4 text-note text-mute">
               {item.shot.caption}
             </figcaption>
           </figure>
         )}
 
         <section className="shell grid-12 gap-y-6 pt-20 lg:pt-28" aria-labelledby="problema">
-          <h2 id="problema" data-title="" data-quiet="" className="display-2 col-span-12 lg:col-span-4">
+          <h2 id="problema" data-title="" data-quiet="" className="display-2 relative z-1 col-span-12 lg:col-span-4">
             {text.problem}
           </h2>
-          <div data-reveal="" data-quiet="" className="col-span-12 space-y-5 lg:col-span-8">
+          <div data-reveal="" data-quiet="" className="over-still col-span-12 space-y-5 lg:col-span-8">
             {item.problem.map((paragraph) => (
               <p key={paragraph} className="prose-line">
                 {paragraph}
@@ -108,7 +109,7 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
           <ol data-quiet="" className="col-span-12 lg:col-span-8">
             {item.approach.map((paragraph, index) => (
               <li key={paragraph} data-reveal="" className="flex gap-6 border-t border-ink/12 py-6 first:border-t-0 first:pt-0">
-                <span aria-hidden="true" className="font-mono text-[1.25rem] leading-[1.45] font-bold">
+                <span aria-hidden="true" className="font-mono text-[1.125rem] leading-[1.5] font-bold">
                   {index + 1}
                 </span>
                 <p className="prose-line">{paragraph}</p>
@@ -167,7 +168,7 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
             <dl className="mt-8">
               {item.stack.map((layer) => (
                 <div key={layer.layer} data-reveal="" className="grid gap-x-6 gap-y-2 border-t border-ink/12 py-4 sm:grid-cols-[8rem_1fr]">
-                  <dt className="pt-1 text-mute">{layer.layer}</dt>
+                  <dt className="pt-1 text-note text-mute">{layer.layer}</dt>
                   <dd className="flex flex-wrap gap-2">
                     {layer.items.map((name) => (
                       <span key={name} className="tag">
@@ -185,7 +186,7 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
       <nav className="shell pt-24 pb-24 lg:pt-32 lg:pb-28" aria-label={text.next}>
         <Link href={localPath(t.locale, `/cases/${next.slug}`)} data-reveal="" data-quiet="" className="row-light flex items-center justify-between gap-8 border-t border-ink/14 py-8">
           <span>
-            <span className="block text-mute">{text.next}</span>
+            <span className="block text-note text-mute">{text.next}</span>
             <span className="display-2 mt-1 block">{next.name}</span>
             <span className="mt-2 block">{next.tagline}</span>
           </span>

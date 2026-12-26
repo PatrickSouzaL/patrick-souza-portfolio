@@ -3,21 +3,25 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { decode } from "@/lib/decode";
+import { landings, onVisit, targetOf, visit } from "@/lib/landing";
 import { whenIdle } from "@/lib/when-idle";
 
 /**
- * Entrada dos blocos marcados com `data-reveal`. Só esconde o que ainda está abaixo da tela, então o primeiro
- * quadro nunca muda. O que entra junto sai em sequência: a ordem no lote vira o atraso. No celular, os itens de uma
- * lista (`data-cascade`) chegam com a página, porque uma entrada por linha pesaria na rolagem. Com movimento reduzido
- * a regra é a mesma, e o CSS troca o deslocamento por um fade curto.
+ * Entrada dos blocos marcados com `data-reveal`. Só recua o que ainda está abaixo da tela, então o primeiro quadro nunca
+ * muda, e o que espera continua legível. O que entra junto sai em sequência: a ordem no lote vira o atraso. No celular, os
+ * itens de uma lista (`data-cascade`) chegam com a página, porque uma entrada por linha pesaria na rolagem. Com movimento
+ * reduzido a regra é a mesma, e o CSS troca o deslocamento por um fade curto. A seção que a pessoa pediu pelo menu não
+ * espera: já está montada quando ela chega.
  */
 export function RevealObserver() {
   const path = usePathname();
 
   // A página já chegou à âncora do endereço: daqui em diante, clicar em uma seção rola até ela em vez de saltar.
   useEffect(() => whenIdle(() => document.documentElement.toggleAttribute("data-arrived", true)), []);
+  useEffect(landings, []);
 
   useEffect(() => {
+    visit(location.hash ? targetOf(location.hash) : null);
     const blocks = matchMedia("(width < 48rem)").matches ? "[data-reveal]:not([data-cascade])" : "[data-reveal]";
     const waiting = [...document.querySelectorAll<HTMLElement>(blocks)].filter(
       (item) => item.getBoundingClientRect().top > innerHeight,
@@ -30,7 +34,7 @@ export function RevealObserver() {
       item.style.setProperty("--ordem", String(Math.min(order, 5)));
       item.dataset.reveal = "visivel";
       observer.unobserve(item);
-      // Número e rótulo técnico chegam embaralhados e se decifram.
+      // O rótulo técnico da seção se decifra ao chegar. O número dela, nunca.
       for (const code of item.querySelectorAll<HTMLElement>("[data-decode]")) decode(code);
     };
     const observer = new IntersectionObserver(
@@ -45,14 +49,19 @@ export function RevealObserver() {
       { rootMargin: "0px 0px -8% 0px" },
     );
 
-    for (const item of waiting) {
+    const releases = waiting.map((item) => {
       item.dataset.reveal = "espera";
       observer.observe(item);
-    }
+      return onVisit(item, () => {
+        observer.unobserve(item);
+        item.dataset.reveal = "pronto";
+      });
+    });
     if (end) observer.observe(end);
 
     return () => {
       observer.disconnect();
+      for (const release of releases) release();
       for (const item of waiting) item.dataset.reveal = "visivel";
     };
   }, [path]);

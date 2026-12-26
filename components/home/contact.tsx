@@ -12,12 +12,12 @@ export function Contact({ t }: { t: Dictionary }) {
       <div className="shell">
         <div data-warm="" className="cover">
           <Eyebrow t={t} id="contato" />
-          <div data-plane="12" data-quiet="0.86" className="mt-4 w-fit lg:mt-7">
+          <div data-plane="12" data-quiet="0.96" className="mt-4 w-fit lg:mt-7">
             <h2 id="contato-titulo" data-title="" className="cover-title contact-title">
               {closing.title}
             </h2>
           </div>
-          <ContactIsland lines={closing.lines} text={t.ui.contact} copy={t.ui.copy} />
+          <ContactIsland lines={closing.lines} text={t.ui.contact} copy={t.ui.copy} hint={t.ui.newTab} />
         </div>
       </div>
     </section>

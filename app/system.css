@@ -28,7 +28,7 @@
 
   /*
    * `lvh`: no celular a barra do navegador aparece e some, e a tela da cena não muda de tamanho a cada vez.
-   * Aparece quando o primeiro quadro está pronto; até lá, e sem ela, o fundo é a própria página.
+   * Aparece quando o primeiro quadro está pronto; até lá, quem está na abertura é a foto dela.
    */
   .field {
     position: fixed;
@@ -54,7 +54,7 @@
 
   /*
    * A imagem parada de cada seção: um quadro da mesma cena, para quem prefere sem movimento, não tem placa de vídeo ou
-   * economiza dados. Quem tem a cena viva nem a baixa.
+   * economiza dados. Quem tem a cena viva só baixa a da abertura, que segura a tela até a viva ficar pronta.
    */
   .scene-still {
     inset: 0 0 auto;
@@ -89,21 +89,32 @@
       mask-composite: intersect;
     }
   }
-  /* Na foto não há a máscara de leitura da cena viva: o bloco que passa por cima dela leva o próprio véu. */
+  /*
+   * Na foto não há a máscara de leitura da cena viva: o bloco que passa por cima dela leva o próprio véu, que sai junto com
+   * a foto quando a cena viva chega. Fica entre a foto e os textos da seção: preso ao próprio bloco, ele escureceria a linha
+   * do vizinho. O título logo acima leva `z-1`, para o caso de o bloco ter o próprio plano.
+   */
   .over-still {
     --veil: color-mix(in srgb, var(--color-obsidian-950) 84%, transparent);
+    position: relative;
 
-    [data-field="still"] & {
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
       background: var(--veil);
       box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+      transition: opacity var(--t-sign) var(--ease-out);
+      pointer-events: none;
     }
-    @media (prefers-reduced-motion: reduce) {
-      background: var(--veil);
-      box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+    [data-field="live"] &::before {
+      opacity: 0;
     }
-    @media (scripting: none) {
-      background: var(--veil);
-      box-shadow: 0 0 2.5rem 1.5rem var(--veil);
+    @media print {
+      &::before {
+        display: none;
+      }
     }
   }
   .scene-still,
@@ -126,6 +137,21 @@
       display: none !important;
     }
   }
+  /* A foto da abertura não espera ninguém: está no primeiro quadro, e a cena viva, no mesmo enquadramento, a cobre. */
+  .scene-still[data-first] {
+    display: block;
+    transition:
+      opacity var(--t-sign) var(--ease-out),
+      visibility 0s var(--t-sign);
+
+    [data-field="live"] & {
+      visibility: hidden;
+      opacity: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
 
   /* ---------- Barra de estado ---------- */
 
@@ -137,7 +163,7 @@
     border-top: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent);
     background: var(--color-obsidian-950);
     font-family: var(--font-jetbrains), ui-monospace, monospace;
-    font-size: var(--text-code);
+    font-size: var(--text-label);
     line-height: 1.3;
     white-space: nowrap;
     color: var(--color-soft);
@@ -178,31 +204,54 @@
       }
     }
   }
-  /* O aviso do que acabou de acontecer entra ao lado da situação. No celular ele toma o lugar do relógio. */
-  .status-message {
+  /*
+   * A situação e o aviso do que acabou de acontecer dividem a mesma linha, um de cada vez: quem sai termina de apagar antes
+   * de o outro acender, e o que não cabe termina em reticências.
+   */
+  .status-line {
+    display: grid;
+    flex: 1 1 0;
+    align-items: center;
     min-width: 0;
-    overflow: clip;
+
+    & > * {
+      grid-area: 1 / 1;
+      min-width: 0;
+    }
+  }
+  .status-base,
+  .status-message,
+  .status-clock {
+    transition: opacity var(--t-micro) var(--ease-out);
+  }
+  .status-base {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+
+    [data-notice] & {
+      opacity: 0;
+    }
+  }
+  .status-message {
+    overflow: hidden;
     text-overflow: ellipsis;
     color: var(--color-phosphor);
     opacity: 0;
-    transform: translateY(0.5rem);
-    transition:
-      opacity var(--t-reveal) var(--ease-out),
-      transform var(--t-reveal) var(--ease-out);
 
-    &[data-on] {
+    [data-notice] & {
       opacity: 1;
-      transform: none;
     }
+    /* No celular o aviso toma a barra inteira, e o relógio também dá lugar a ele. */
     @media (width < 48rem) {
       position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      padding-inline: 1.25rem;
-      background: var(--color-obsidian-950);
+      inset: auto 1rem;
       pointer-events: none;
     }
+  }
+  [data-notice] .status-message,
+  .status-bar:not([data-notice]) :is(.status-base, .status-clock) {
+    transition-delay: var(--t-micro);
   }
   .status-clock {
     display: flex;
@@ -212,6 +261,11 @@
 
     [data-ready] & {
       visibility: visible;
+    }
+    @media (width < 48rem) {
+      [data-notice] & {
+        opacity: 0;
+      }
     }
   }
   /* O lugar do número já está reservado: ele chega depois do HTML e não empurra nada. */
@@ -362,7 +416,7 @@
     border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
     border-radius: var(--radius-md);
     background: var(--color-raised);
-    font-size: 1rem;
+    font-size: var(--text-note);
     line-height: 1.4;
     white-space: nowrap;
     opacity: 0;

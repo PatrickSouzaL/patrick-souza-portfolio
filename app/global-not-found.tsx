@@ -17,16 +17,16 @@ export default function NotFound() {
       <main id="conteudo" data-stop="404" data-scene="opening" className="relative isolate">
         <SceneStill scene="opening" eager />
         <div className="shell flex min-h-[92svh] flex-col items-start justify-center pt-32 pb-16">
-          <div data-quiet="">
+          <div data-quiet="" className="over-still w-fit">
             <h1 className="display-1">{pt.ui.notFound.title}</h1>
             <p className="lead mt-5">{pt.ui.notFound.text}</p>
           </div>
           <Link href="/" prefetch={false} className="cta mt-8">
             {pt.ui.notFound.back} <Icon name="arrow" className="nudge size-5" />
           </Link>
-          <div lang="en" data-quiet="" className="mt-12 border-t border-ink/14 pt-6">
+          <div lang="en" data-quiet="" className="over-still mt-12 border-t border-ink/14 pt-6">
             <h2 className="display-3">{en.ui.notFound.title}</h2>
-            <p className="mt-2 text-soft">{en.ui.notFound.text}</p>
+            <p className="mt-2 text-base text-soft">{en.ui.notFound.text}</p>
             <Link href="/en" prefetch={false} className="text-link tap mt-1">
               {en.ui.notFound.back}
             </Link>

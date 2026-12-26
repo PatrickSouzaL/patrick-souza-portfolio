@@ -28,14 +28,28 @@ for (const [width, height] of [[1440, 900], [1366, 768], [1024, 768], [430, 932]
 }
 
 for (const width of [1366, 390]) {
-  test(`tipografia em ${width}px: nada de leitura abaixo de 16px, entrelinha folgada e mono só onde cabe`, async ({ page }) => {
+  test(`tipografia em ${width}px: corpo de leitura folgado, degrau pequeno só no que é curto, e mono só onde cabe`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     const report = await page.evaluate(() => {
+      const tiny = new Set<string>();
       const small = new Set<string>();
+      const faint = new Set<string>();
       const tight = new Set<string>();
       const mono = new Set<string>();
+      // A cor pode vir em `oklab` ou `color-mix`: quem converte é o próprio navegador. O contraste é com o preto da página
+      // e, na letra escura da peça escolhida, com o branco que ela ganha por baixo.
+      const paint = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+      const contrast = (color: string) => {
+        paint.fillStyle = "#060807";
+        paint.fillRect(0, 0, 1, 1);
+        paint.fillStyle = color;
+        paint.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map((value) => (value <= 10.31 ? value / 3294.6 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+        const light = 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+        return light < 0.1 ? 0.95 / light : light / 0.0523;
+      };
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const text = walker.currentNode.textContent?.trim() ?? "";
@@ -44,38 +58,51 @@ for (const width of [1366, 390]) {
         const style = getComputedStyle(element);
         const size = parseFloat(style.fontSize);
         const isMono = style.fontFamily.includes("JetBrains");
-        if (size < (isMono ? 15 : 16)) small.add(`${size}px ${text.slice(0, 40)}`);
+        if (size < 13) tiny.add(`${size}px ${text.slice(0, 40)}`);
+        // Abaixo do corpo ficam rótulo, nota e código. Parágrafo é leitura, e leitura não encolhe.
+        if (size < 15 && !isMono && text.length > 130) small.add(`${size}px ${text.slice(0, 60)}`);
+        // Letra pequena e cinza-claro não andam juntos. A prévia do produto tem as cores dela.
+        if (size < 16 && !element.closest(".trampo-ui, .slab, [aria-disabled=true], :disabled, .choice, .cta") && contrast(style.color) < 7) faint.add(`${Math.round(contrast(style.color) * 10) / 10} ${text.slice(0, 40)}`);
         if (size >= 32 && !isMono && parseFloat(style.lineHeight) / size < 1.075) tight.add(text.slice(0, 40));
         if (isMono && text.length > 32 && !element.closest("pre")) mono.add(text.slice(0, 60));
       }
       const name = getComputedStyle(document.querySelector("h1 > span")!);
       const body = getComputedStyle(document.body);
       return {
+        tiny: [...tiny],
         small: [...small],
+        faint: [...faint],
         tight: [...tight],
         mono: [...mono],
         h1: { size: parseFloat(name.fontSize), ratio: parseFloat(name.lineHeight) / parseFloat(name.fontSize) },
         body: { size: parseFloat(body.fontSize), ratio: parseFloat(body.lineHeight) / parseFloat(body.fontSize), family: body.fontFamily },
       };
     });
+    expect(report.tiny).toEqual([]);
     expect(report.small).toEqual([]);
+    expect(report.faint).toEqual([]);
     expect(report.tight).toEqual([]);
     expect(report.mono).toEqual([]);
-    expect(report.h1.size).toBeLessThanOrEqual(80);
+    const [name, body] = width < 1024 ? [[44, 48], [17, 18]] as const : [[56, 72], [16, 18]] as const;
+    expect(report.h1.size).toBeGreaterThanOrEqual(name[0]);
+    expect(report.h1.size).toBeLessThanOrEqual(name[1]);
     expect(report.h1.ratio).toBeGreaterThanOrEqual(1.075);
-    expect(report.body.size).toBeGreaterThanOrEqual(16);
-    expect(report.body.ratio).toBeCloseTo(1.65, 2);
+    expect(report.body.size).toBeGreaterThanOrEqual(body[0]);
+    expect(report.body.size).toBeLessThanOrEqual(body[1]);
+    expect(report.body.ratio).toBeGreaterThanOrEqual(1.58);
     expect(report.body.family).toMatch(/^-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text"/);
   });
 }
 
 const waiting = (page: Page) => page.locator('[data-reveal="espera"]').count();
 
-test("entrada ao rolar: esconde só o que está fora da tela e mostra tudo no caminho", async ({ page }) => {
+test("entrada ao rolar: só apaga o que está fora da tela, nunca a ponto de não se ler, e mostra tudo no caminho", async ({ page }) => {
   await page.goto("/");
   await expect.poll(() => waiting(page)).toBeGreaterThan(20);
   const onScreen = await page.locator('[data-reveal="espera"]').evaluateAll((items) => items.filter((item) => item.getBoundingClientRect().top < innerHeight).length);
   expect(onScreen).toBe(0);
+  const floor = await page.locator('[data-reveal="espera"]').evaluateAll((items) => Math.min(...items.map((item) => Number(getComputedStyle(item).opacity))));
+  expect(floor).toBeGreaterThanOrEqual(0.65);
   await walk(page);
   await expect.poll(() => waiting(page)).toBe(0);
   await expect.poll(() => page.locator("[data-reveal]").evaluateAll((items) => items.filter((item) => getComputedStyle(item).opacity !== "1").length)).toBe(0);

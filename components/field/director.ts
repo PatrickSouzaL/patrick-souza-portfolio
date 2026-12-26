@@ -200,7 +200,6 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
     if (drawn && !live) {
       live = true;
       onLive();
-      engine.boot(y > view * 0.6);
       warm();
     }
     if (live && y < view && now - countedAt > 120) {

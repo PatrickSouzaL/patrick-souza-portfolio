@@ -156,6 +156,16 @@ test.describe("navegador em inglês, primeira visita", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   });
+
+  test("passar pela versão em inglês, sem usar o seletor, não muda a porta de entrada", async ({ page }) => {
+    // Também não vale o que ficou guardado com o nome antigo, de quando qualquer clique de teste contava.
+    await page.addInitScript(() => localStorage.setItem("idioma", "en"));
+    await openReady(page, "/en");
+    await page.goto("about:blank");
+    await openReady(page, "/");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  });
 });
 
 test("terminal em inglês: explica, lista e navega sem sair do idioma", async ({ page }) => {

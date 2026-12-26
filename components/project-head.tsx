@@ -30,8 +30,8 @@ export function ProjectHead({ t, item, inside, children }: ProjectHeadProps) {
       </div>
       <Fold bare title={inside} className="mt-3 lg:mt-5">
         <div data-reveal="" data-plane="4" data-quiet="" className="max-w-[42rem] pb-2">
-          <p className="lead max-lg:text-[1.0625rem]">{item.definition}</p>
-          <p className="status mt-3 lg:mt-4">{item.status}</p>
+          <p className="lg:lead">{item.definition}</p>
+          <p className="status prose-line mt-3 text-note lg:mt-4">{item.status}</p>
           <div className="mt-4 lg:mt-7">
             <ProjectLinks t={t} item={item} />
           </div>

@@ -5,7 +5,7 @@ export function WindowBar({ address }: { address: string }) {
       {[0, 1, 2].map((dot) => (
         <span key={dot} className="size-2.5 rounded-full bg-ink/22" />
       ))}
-      <span className="ml-2.5 min-w-0 flex-1 truncate rounded-sm bg-obsidian-950/60 px-3 py-0.5 text-base text-mute">{address}</span>
+      <span className="ml-2.5 min-w-0 flex-1 truncate rounded-sm bg-obsidian-950/60 px-3 py-0.5 text-label text-mute">{address}</span>
     </div>
   );
 }

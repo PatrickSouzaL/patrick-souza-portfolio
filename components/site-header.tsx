@@ -22,7 +22,7 @@ export function SiteHeader({ t, path }: { t: Dictionary; path?: string }) {
       <div data-quiet="0.85" className="site-bar">
         <span aria-hidden="true" className="progress" />
         <div className="shell flex h-full items-center gap-x-2 md:gap-x-4 lg:gap-x-6">
-          <Link href={home} className="tap mr-auto gap-3 text-[1.125rem] font-semibold tracking-tight">
+          <Link href={home} className="tap mr-auto gap-3 text-base font-semibold tracking-tight">
             {/* O mesmo desenho do ícone da aba: três pinos do relevo. */}
             <svg viewBox="0 0 20 20" aria-hidden="true" className="size-6">
               <path className="fill-mute" d="M0 12h5v8H0zM15 8h5v12h-5z" />
@@ -32,7 +32,7 @@ export function SiteHeader({ t, path }: { t: Dictionary; path?: string }) {
           </Link>
           <SiteNav links={links} label={nav.label} />
           <LanguageToggle locale={t.locale} label={language} path={path} />
-          <TerminalButton data={terminalData(t)} text={terminal} />
+          <TerminalButton data={terminalData(t)} text={terminal} hint={t.ui.newTab} />
           <MenuButton label={nav.menu} />
         </div>
       </div>

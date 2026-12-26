@@ -21,7 +21,7 @@ export default function ReportTabs({ code, ...props }: ReportProps & { code: Rea
               { id: "codigo", label: text.code, panel: code },
             ]}
           />
-          <figcaption data-quiet="" className="prose-line mt-4 text-base text-mute lg:mt-5">
+          <figcaption data-quiet="" className="prose-line mt-4 text-control leading-normal text-mute lg:mt-5">
             {report.note}
           </figcaption>
         </div>

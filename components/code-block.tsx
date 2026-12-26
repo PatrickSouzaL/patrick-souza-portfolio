@@ -19,7 +19,7 @@ export async function CodeBlock({ t, file, title }: { t: Dictionary; file: LabSn
 
   return (
     <figure className="panel min-w-0">
-      <figcaption className="flex items-center justify-between gap-4 border-b border-ink/10 pl-5 text-base text-soft">
+      <figcaption className="flex items-center justify-between gap-4 border-b border-ink/10 pl-5 text-note text-soft">
         <span className="truncate font-mono text-code">{basename(file)}</span>
         <CopyButton value={source} text={t.ui.copy} />
       </figcaption>

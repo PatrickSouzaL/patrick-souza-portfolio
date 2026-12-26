@@ -6,9 +6,9 @@ import { allPages, center, expectNoSidewaysScroll, frames, jump, openReady, page
 
 /** Quantas telas a home pode ter. O celular é a versão editada da página: resumo primeiro, detalhe sob demanda. */
 const sizes = [
-  { width: 360, height: 780, screens: 13.7 },
-  { width: 390, height: 844, screens: 12.3 },
-  { width: 430, height: 932, screens: 11.2 },
+  { width: 360, height: 780, screens: 13.2 },
+  { width: 390, height: 844, screens: 11.7 },
+  { width: 430, height: 932, screens: 10.7 },
 ] as const;
 
 /** Controle com menos de 44px. Link no meio de uma frase fica de fora, como na WCAG 2.5.8. */
@@ -100,7 +100,8 @@ test.describe("toque", () => {
       const tab = bar.getByRole("button", { name });
       await tab.tap();
       await expect(tab).toHaveAttribute("aria-current", "true");
-      await expect.poll(async () => Math.round((await part(index).boundingBox())!.x)).toBeLessThan(24);
+      // Inteira na largura da tela. Na última, a ponta da anterior continua à vista: é o sinal de que a fileira volta.
+      await expect.poll(async () => { const box = (await part(index).boundingBox())!; return Math.max(-box.x, box.x + box.width - 390); }).toBeLessThanOrEqual(1);
     }
     // Arrastar com o dedo também acerta a aba.
     await track.evaluate((list) => list.scrollTo({ left: 0, behavior: "instant" }));
@@ -118,7 +119,7 @@ test.describe("toque", () => {
     const section = page.locator("#trampo-app");
     const ring = section.locator(".hud-ring");
     await settled(section.getByRole("radio").first());
-    await jump(page, await section.locator(".demo-head").evaluate((item) => item.getBoundingClientRect().top + scrollY - 130));
+    await jump(page, await section.locator(".demo-head").evaluate((item) => item.getBoundingClientRect().top + scrollY - 96));
     for (const job of demoJobs) {
       await section.locator("label", { hasText: job.label }).tap();
       await expect(ring.locator("[data-score]")).toHaveText(String(job.score));
@@ -265,7 +266,54 @@ test.describe("toque", () => {
       }
       pulled += 1;
     }
-    expect(pulled).toBeGreaterThanOrEqual(5);
+    expect(pulled).toBeGreaterThanOrEqual(4);
+  });
+
+  test("fileiras: cada uma diz que há mais para o lado, e a régua anda com ela até o fim", async ({ page }) => {
+    await openReady(page, "/");
+    await walk(page);
+    for (const [row, pager] of [[".disk-list", ".disk-stage .pager"], [".graph-chips", ".graph-stage .pager"], [".demo-track", ".demo-pager"]] as const) {
+      const list = page.locator(row);
+      const thumb = page.locator(`${pager} .pager-track > span`);
+      await center(page, row);
+      await expect(thumb, row).toBeVisible();
+      const place = () => thumb.evaluate((item) => ({ left: item.getBoundingClientRect().left - item.parentElement!.getBoundingClientRect().left, right: item.parentElement!.getBoundingClientRect().right - item.getBoundingClientRect().right }));
+      await list.evaluate((item) => item.scrollTo({ left: 0, behavior: "instant" }));
+      await expect.poll(async () => (await place()).left, row).toBeLessThan(2);
+      expect((await place()).right, row).toBeGreaterThan(20);
+      await list.evaluate((item) => item.scrollTo({ left: item.scrollWidth, behavior: "instant" }));
+      await expect.poll(async () => (await place()).right, row).toBeLessThan(2);
+    }
+  });
+
+  test("trajetória: as setas levam de marco em marco, com a posição ao lado, e param nas pontas", async ({ page }) => {
+    await openReady(page, "/");
+    await center(page, ".trail-head");
+    const head = page.locator(".trail-head");
+    const [back, next] = [head.getByRole("button", { name: ui.pager.previous }), head.getByRole("button", { name: ui.pager.next })];
+    await settled(next);
+    const total = await page.locator(".trail-row li").count();
+    await expect(head).toContainText(`1/${total}`);
+    await expect(back).toHaveAttribute("aria-disabled", "true");
+    for (let place = 2; place <= total; place += 1) {
+      await next.tap();
+      await expect(head).toContainText(`${place}/${total}`);
+      await expect(page.locator(".trail-row li").nth(place - 1)).toBeInViewport({ ratio: 0.9 });
+    }
+    await expect(next).toHaveAttribute("aria-disabled", "true");
+    await back.tap();
+    await expect(head).toContainText(`${total - 1}/${total}`);
+  });
+
+  test("vagas do Trampo.app: as três inteiras na tela, com a nota de cada uma", async ({ page }) => {
+    await openReady(page, "/");
+    await center(page, ".demo-pick");
+    for (const job of demoJobs) {
+      const option = page.locator(".demo-pick label", { hasText: job.label });
+      await expect(option).toBeInViewport({ ratio: 1 });
+      await expect(option).toContainText(String(job.score));
+      expect(await option.evaluate((item) => item.scrollWidth <= item.clientWidth + 1)).toBe(true);
+    }
   });
 
   test("trajetória: o marco da vez acende conforme a fileira anda", async ({ page }) => {

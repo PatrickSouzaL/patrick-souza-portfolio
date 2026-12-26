@@ -1,3 +1,4 @@
+import { ExternalLink } from "@/components/external-link";
 import { Eyebrow } from "@/components/eyebrow";
 import { Fold } from "@/components/fold";
 import { Icon, type IconName } from "@/components/icon";
@@ -18,7 +19,7 @@ function Studied({ text }: { text: string }) {
   return (
     <li className="topic-cell">
       {cut > 0 && <strong className="block leading-snug">{text.slice(0, cut)}</strong>}
-      <span className={cut > 0 ? "mt-0.5 block leading-normal text-soft" : "leading-normal"}>{cut > 0 ? sentence(text.slice(cut + 1)) : text}</span>
+      <span className={cut > 0 ? "mt-0.5 block text-base leading-normal text-soft" : "text-base leading-normal"}>{cut > 0 ? sentence(text.slice(cut + 1)) : text}</span>
     </li>
   );
 }
@@ -54,17 +55,17 @@ export function Aws({ t }: { t: Dictionary }) {
                 <div data-depth={index === 0 ? "0.12" : "0.05"} className="lifted">
                   <span aria-hidden="true" data-plane="4" className="shade-floor" />
                   <div data-plane={index === 0 ? "26" : "17"}>
-                    <BadgeIsland badge={item.badge} href={item.verifyUrl} label={fill(text.verifyOf, { name: item.name })} />
+                    <BadgeIsland badge={item.badge} href={item.verifyUrl} label={fill(text.verifyOf, { name: item.name })} hint={t.ui.newTab} />
                   </div>
                 </div>
                 <div data-plane="6" data-quiet="" className="over-still mt-3 lg:mt-0">
-                  <h3 className="leading-snug font-semibold text-balance lg:text-[1.375rem]">{item.name}</h3>
-                  <p className="mt-1 leading-snug text-mute max-lg:hidden">
+                  <h3 className="text-base leading-snug font-semibold text-balance lg:text-title">{item.name}</h3>
+                  <p className="mt-1 text-note text-mute max-lg:hidden">
                     {fill(text.dates, { issued: formatDate(item.issuedAt, locale), expires: formatDate(item.expiresAt, locale) })}
                   </p>
-                  <a href={item.verifyUrl} className="text-link tap gap-1.5 text-ink">
+                  <ExternalLink href={item.verifyUrl} hint={t.ui.newTab} className="text-link tap gap-1.5 text-control text-ink">
                     {text.verify} <Icon name="external" className="size-4.5" />
-                  </a>
+                  </ExternalLink>
                 </div>
               </li>
             ))}
@@ -81,8 +82,8 @@ export function Aws({ t }: { t: Dictionary }) {
               <Fold bare title={fill(text.inside, { name: short(item.name) })}>
                 <div className="pb-4 lg:pb-0">
                   <h3 className="display-3 max-lg:hidden">{item.name}</h3>
-                  <p className="lead mt-1 max-lg:text-[1.0625rem] lg:mt-2">{item.summary}</p>
-                  <p className="mt-2 text-mute lg:hidden">
+                  <p className="mt-1 lg:lead lg:mt-2">{item.summary}</p>
+                  <p className="mt-2 text-note text-mute lg:hidden">
                     {fill(text.dates, { issued: formatDate(item.issuedAt, locale), expires: formatDate(item.expiresAt, locale) })}
                   </p>
                   <h4 className="mt-4 font-semibold lg:mt-6">{aws.studied}</h4>
@@ -107,7 +108,7 @@ export function Aws({ t }: { t: Dictionary }) {
             <p className="prose-line text-soft lg:mt-1 lg:mb-5">{aws.labsNote}</p>
             {aws.labs.map((topic, index) => (
               <div key={topic.title} className="topic-row lab-row">
-                <h4 className="flex items-center gap-3.5 font-semibold lg:text-[1.375rem]">
+                <h4 className="flex items-center gap-3.5 font-semibold lg:text-title">
                   <span className="anchor max-lg:hidden">
                     <Icon name={labIcons[index]!} />
                   </span>

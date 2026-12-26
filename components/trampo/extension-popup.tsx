@@ -37,22 +37,22 @@ export function ExtensionPopup({ demo, text, job, result, pointed }: ExtensionPo
   }, [result]);
 
   return (
-    <div className="trampo-ui mx-auto w-full max-w-[24.375rem] p-(--pad) text-base leading-normal" style={{ "--total": result.lines.length } as CSSProperties}>
+    <div className="trampo-ui mx-auto w-full max-w-[24.375rem] p-(--pad) text-control leading-normal" style={{ "--total": result.lines.length } as CSSProperties}>
       <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
-        <p className="flex items-center gap-2 text-[1.125rem] leading-tight font-semibold">
+        <p className="flex items-center gap-2 text-[1.0625rem] leading-tight font-semibold">
           <span aria-hidden="true" className="ui-logo">
             T
           </span>
           Trampo
         </p>
-        <p className="ui-muted">{fill(text.read, { count: job.text.length })}</p>
+        <p className="ui-muted text-label">{fill(text.read, { count: job.text.length })}</p>
       </div>
 
       <div className="ui-card mt-(--step) p-(--pad)">
         <p className="font-semibold">{job.title}</p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p>
-            <span data-score="" className="inline-block min-w-[2ch] font-mono text-[3rem] leading-none font-bold tracking-tight tabular-nums">
+            <span data-score="" className="inline-block min-w-[2ch] font-mono text-[2.5rem] leading-none font-bold tracking-tight tabular-nums">
               {result.score}
             </span>
             <span className="ui-muted"> {text.outOf}</span>
@@ -95,7 +95,7 @@ export function ExtensionPopup({ demo, text, job, result, pointed }: ExtensionPo
                 <OutcomeMark outcome={outcome} />
                 {demo.dimensions[dimension]}
               </dt>
-              <dd className="ui-muted text-right">{demo.outcomes[outcome]}</dd>
+              <dd className="ui-muted text-right text-note">{demo.outcomes[outcome]}</dd>
               <dd data-points="" className="w-8 shrink-0 text-right font-mono font-bold tabular-nums">
                 {signed(points)}
               </dd>

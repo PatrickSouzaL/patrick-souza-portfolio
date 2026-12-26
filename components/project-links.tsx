@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Dictionary } from "@/content/dictionary";
 import type { CaseStudy } from "@/content/schema";
 import { localPath } from "@/lib/locale";
+import { ExternalLink } from "./external-link";
 import { Icon } from "./icon";
 
 /** As saídas de um projeto: por dentro, no ar e no código. */
@@ -14,16 +15,16 @@ export function ProjectLinks({ t, item }: { t: Dictionary; item: CaseStudy }) {
         <Icon name="arrow" className="nudge size-5" />
       </Link>
       {item.links.live && (
-        <a href={item.links.live.href} className="text-link tap gap-2">
+        <ExternalLink href={item.links.live.href} hint={t.ui.newTab} className="text-link tap gap-2 text-base">
           {item.links.live.label}
           <Icon name="external" className="size-5" />
-        </a>
+        </ExternalLink>
       )}
-      <a href={item.links.repo} className="text-link tap gap-2">
+      <ExternalLink href={item.links.repo} hint={t.ui.newTab} className="text-link tap gap-2 text-base">
         {t.ui.project.code}
         <span className="sr-only">: {item.name}</span>
         <Icon name="external" className="size-5" />
-      </a>
+      </ExternalLink>
     </div>
   );
 }

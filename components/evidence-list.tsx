@@ -2,6 +2,7 @@ import type { Dictionary } from "@/content/dictionary";
 import type { Evidence } from "@/content/schema";
 import { fill } from "@/lib/fill";
 import { formatDate } from "@/lib/format";
+import { ExternalLink } from "./external-link";
 
 type Layout = "lista" | "coluna" | "grade";
 
@@ -20,19 +21,19 @@ export function EvidenceList({ t, items, layout = "lista" }: { t: Dictionary; it
       <ul className={lists[layout]}>
         {items.map((item) => (
           <li key={item.label} className="border-t border-ink/12">
-            <a href={item.source} className={stacked ? "block h-full py-3 lg:py-4" : "row-light flex min-h-13 items-center gap-4 py-2.5"}>
+            <ExternalLink href={item.source} hint={t.ui.newTab} className={stacked ? "block h-full py-3 lg:py-4" : "row-light flex min-h-13 items-center gap-4 py-2.5"}>
               <span
-                className={`font-mono leading-none font-bold tracking-tight tabular-nums ${stacked ? "block text-[1.75rem] lg:text-[2.25rem]" : "w-[6.5rem] shrink-0 text-[1.5rem]"}`}
+                className={`font-mono leading-none font-bold tracking-tight tabular-nums ${stacked ? "block text-[1.5rem] lg:text-[1.75rem]" : "w-[5.75rem] shrink-0 text-[1.375rem]"}`}
               >
                 {item.value}
               </span>
-              <span className={`text-link leading-snug text-soft ${stacked ? "mt-1.5 inline-block lg:mt-2.5" : ""}`}>{item.label}</span>
-            </a>
+              <span className={`text-link text-control leading-snug text-soft ${stacked ? "mt-1.5 inline-block lg:mt-2" : ""}`}>{item.label}</span>
+            </ExternalLink>
           </li>
         ))}
       </ul>
       {first && (
-        <p className="border-t border-ink/12 pt-2.5 text-base leading-normal text-mute lg:pt-3.5">
+        <p className="border-t border-ink/12 pt-2.5 text-note text-mute lg:pt-3.5">
           {fill(t.ui.evidence, { date: formatDate(first.verifiedAt, t.locale) })}
         </p>
       )}

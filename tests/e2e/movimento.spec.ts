@@ -186,15 +186,21 @@ for (const [name, options] of sizes) {
       await expect(frame).toBeVisible();
       await expect(frame.locator(".spot").first()).toBeVisible();
       await expect(frame.locator("img")).toHaveAttribute("src", /quadro-aws\.webp/);
-      await page.locator(".cloud-panel button").first().click();
+      const drop = page.locator(".cloud-panel button").first();
+      await settled(drop);
+      await drop.click();
       await expect(frame.locator("img")).toHaveAttribute("src", /quadro-aws-a\.webp/);
       await expect(frame.locator('.spot[data-state="fora"]').first()).toBeVisible();
-      if (name === "computador") {
-        // No grafo, cada nó da foto leva o nome dele, dentro da moldura.
-        await center(page, ".graph-view");
-        await expect(page.locator(".graph-tag")).toHaveCount(10);
-        await expect(page.locator(".graph-tag > span").first()).toBeVisible();
+      // No grafo, cada nó da foto leva o nome dele, e nenhum fica sem lugar, seja qual for o nó aceso.
+      await center(page, ".graph-view");
+      const chips = page.locator(".graph-chips button");
+      await settled(chips.first());
+      for (const chip of [chips.first(), chips.nth(1), chips.last()]) {
+        await chip.click();
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(".graph-tag:not([data-shy])")).toHaveCount(10);
       }
+      await expect(page.locator(".graph-tag > span").first()).toBeVisible();
     });
 
     test("foco e clique continuam respondendo", async ({ page }) => {

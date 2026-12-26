@@ -4,7 +4,7 @@ import { buildFormation, cloudPlane, HUBS, type Kind, kinds, PORTRAIT, portraitG
 import { type LiveRing, paintQuiet, QUIET, type QuietBox } from "./quiet";
 import { type Scene, type SceneName, type Shot, scenes, type Vec3, type View, SPREAD } from "./scenes";
 import { finalFragment, groundFragment, haloFragment, pinFragment, pinVertex, screenVertex } from "./shaders";
-import { Waves } from "./waves";
+import { Surface } from "./surface";
 
 export interface FieldOptions {
   canvas: HTMLCanvasElement;
@@ -61,12 +61,8 @@ export interface FieldSignals {
   reveal: number;
   /** A lente aberta na foto: lugar, de 0 a 1 a partir do canto de cima, e força. */
   lens: { x: number; y: number; power: number };
-  /** Uma onda sai do cume. */
+  /** Um anel curto se abre no cume. */
   pulse: undefined;
-  /** O campo inteiro acende de uma vez. */
-  complete: undefined;
-  /** Os pinos do cume sobem. */
-  launch: undefined;
   /** Uma janela abriu por cima da página, de 0 a 1: o fundo recua e sai de foco. */
   veil: number;
 }
@@ -96,8 +92,6 @@ export interface FieldEngine {
   save: (on: boolean) => void;
   /** Como a cena está indo: tempo da placa de vídeo por quadro, em ms, e o degrau de qualidade em uso. */
   stats: () => { gpu: number; step: number; half: boolean; refresh: number };
-  /** O campo começa deitado e sobe com `boot`; sem chamar, nada aparece no relevo. */
-  boot: (instant?: boolean) => void;
   destroy: () => void;
 }
 
@@ -122,11 +116,13 @@ const START_PIXELS = 2_300_000;
 const BUDGET = 0.5;
 /** Pinos por linha de textura. */
 const ROW = 128;
-const BOOT_SECONDS = 2.6;
-const LAUNCH_SECONDS = 2.1;
-/** A primeira onda sozinha, e o intervalo entre as seguintes, em segundos. */
-const REST = { first: 5, every: 7.5, spread: 3 };
 const MAX_HEIGHT = 36;
+/** Até onde a mão alcança no relevo, em células. No celular elas são maiores na tela, e bastam menos. */
+const REACH = { wide: 10, tall: 5.5 };
+/** Velocidade do ponteiro em que a reação chega ao teto, em alturas de tela por segundo. */
+const FULL_SPEED = 1.6;
+/** Luz a partir da qual um pino conta como aceso. */
+const LIT = 0.12;
 /** Lado de uma célula da malha que a lanterna revela, em pixels da página. */
 const MESH = 48;
 
@@ -171,18 +167,20 @@ function cube() {
   return { points: new Float32Array(points), normals: new Float32Array(normals), index: new Uint8Array(index) };
 }
 
-/** Valor que persegue um alvo sem trancos, na mesma velocidade em qualquer tela. */
+/** Valor que persegue um alvo sem trancos, na mesma velocidade em qualquer tela. A descida pode ter outro ritmo. */
 class Follow {
   value: number;
   target: number;
   private readonly rate: number;
-  constructor(target: number, rate: number) {
+  private readonly fall: number;
+  constructor(target: number, rate: number, fall = rate) {
     this.value = target;
     this.target = target;
     this.rate = rate;
+    this.fall = fall;
   }
   step(seconds: number) {
-    this.value += (this.target - this.value) * (1 - Math.exp(-seconds * this.rate));
+    this.value += (this.target - this.value) * (1 - Math.exp(-seconds * (this.target < this.value ? this.fall : this.rate)));
     return this.value;
   }
 }
@@ -291,7 +289,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
 
-  const UNIT = { forms: 0, waves: 1, image: 2, near: 3, far: 4, quiet: 5 } as const;
+  const UNIT = { forms: 0, surface: 1, image: 2, near: 3, far: 4, quiet: 5 } as const;
   function bind(unit: keyof typeof UNIT, target: number, texture: WebGLTexture | null) {
     gl.activeTexture(gl.TEXTURE0 + UNIT[unit]);
     gl.bindTexture(target, texture);
@@ -312,7 +310,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   const built = new Set<Kind>();
   /** Claridade da foto em cada pino do retrato. */
   let light: Float32Array | null = null;
-  let ground: { waves: Waves; half: { x: number; z: number }; heights: Float32Array; texture: WebGLTexture; summit: { x: number; z: number }; presence: Float32Array; present: number } | null = null;
+  let ground: { surface: Surface; half: { x: number; z: number }; heights: Float32Array; texture: WebGLTexture; summit: { x: number; z: number }; presence: Float32Array; present: number } | null = null;
 
   function ensure(kind: Kind) {
     if (built.has(kind)) return;
@@ -366,10 +364,10 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       if (hill * fade > summit.hill) Object.assign(summit, { x, z, hill: hill * fade });
     }
     const texture = gl.createTexture();
-    bind("waves", gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, columns, rows);
+    bind("surface", gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, columns, rows);
     filter(gl.TEXTURE_2D, gl.NEAREST);
-    return { waves: new Waves(columns, rows, presence), half, heights, texture, summit, presence, present };
+    return { surface: new Surface(columns, rows, tall ? REACH.tall : REACH.wide), half, heights, texture, summit, presence, present };
   }
 
   const quietPixels = new Uint8Array(QUIET.columns * QUIET.rows);
@@ -454,9 +452,6 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
 
   let last = 0;
   let time = 0;
-  let born = -1;
-  let launched = -1;
-  let restUntil = REST.first;
   let shown = 0;
   let scanning = 0;
   /** Deslocamento e escala com que cada formação foi desenhada no último quadro. */
@@ -491,11 +486,13 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   const focus = [new Follow(0, 5), new Follow(0, 5), new Follow(0, 5)] as const;
   let zone = 1;
 
-  const pointer = { x: 0, y: 0, lastX: 0, lastY: 0, on: false, press: false, speed: 0 };
+  const pointer = { x: 0, y: 0, lastX: 0, lastY: 0, on: false, press: false };
   const drift = { x: 0, y: 0 };
   const gaze = { x: 0, y: 0 };
-  const touchAt = { x: 0, z: 0, power: 0 };
-  const force = new Follow(0, 6);
+  /** Onde a mão está no relevo, em células a partir do canto. Ela segue o ponteiro com inércia. */
+  const hand = { x: 0, z: 0 };
+  /** A força da mão: cresce com a velocidade do ponteiro, até o teto, e some logo que ele para. */
+  const effort = new Follow(0, 12, 9);
   /** A lanterna do ponteiro. No toque ela demora a apagar, para dar tempo de ver o que revelou. */
   const torch = { on: new Follow(0, 6), x: 0.5, y: 0.5 };
 
@@ -566,7 +563,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     const reach = sway * 7;
     // Atrás de uma janela aberta, a câmera recua um passo.
     const back = 1 + veil.value * 0.12;
-    const from = shot.eye.map((value, axis) => shot.target[axis]! + (value - shot.target[axis]!) * back + side0[axis]! * drift.x * reach + up0[axis]! * (drift.y * reach * 0.55 + rush * 5)) as unknown as Vec3;
+    const from = shot.eye.map((value, axis) => shot.target[axis]! + (value - shot.target[axis]!) * back + side0[axis]! * drift.x * reach + up0[axis]! * (drift.y * reach * 0.55 + rush * 1.6)) as unknown as Vec3;
     const front = unit(sub(shot.target, from));
     const side = unit(cross(front, [0, 1, 0]));
     const up = cross(side, front);
@@ -597,7 +594,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     const y = pointer.y / zoom;
     const ray: Vec3 = [front[0] + side[0] * x + up[0] * y, front[1] + side[1] * x + up[1] * y, front[2] + side[2] * x + up[2] * y];
     if (ray[1] > -0.02) return null;
-    const { half: middle, heights, presence, waves } = ground;
+    const { half: middle, heights, presence, surface } = ground;
     const start = Math.max((MAX_HEIGHT - from[1]) / ray[1], 0);
     const end = -from[1] / ray[1];
     for (let i = 0; i <= 72; i += 1) {
@@ -605,50 +602,35 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       const point = { x: from[0] + ray[0] * t, z: from[2] + ray[2] * t };
       const column = Math.round(point.x) + middle.x;
       const row = Math.round(point.z) + middle.z;
-      if (column < 0 || row < 0 || column >= waves.columns || row >= waves.rows) continue;
-      const at = row * waves.columns + column;
-      if (from[1] + ray[1] * t <= heights[at]!) return presence[at]! > 0.05 ? point : null;
+      if (column < 0 || row < 0 || column >= surface.columns || row >= surface.rows) continue;
+      const at = row * surface.columns + column;
+      if (from[1] + ray[1] * t <= heights[at]!) return presence[at]! > 0.05 ? { x: point.x + middle.x, z: point.z + middle.z } : null;
     }
     return null;
   }
 
   /* ---------- Quadro ---------- */
 
-  function simulate(seconds: number, terrain: number) {
+  /** Só o que está em volta da mão reage, na medida da velocidade dela. Parada ou fora do relevo, ninguém se mexe. */
+  function feel(seconds: number, terrain: number) {
     if (!ground) return;
-    const { waves, half: middle, texture, summit } = ground;
-    if (terrain > 0.02) {
-      // Em aparelho lento o dedo encosta e sai entre dois quadros: o toque ainda vale no quadro seguinte.
-      const spot = pointer.on || pointer.press ? touchGround() : null;
-      if (spot) {
-        const landing = touchAt.power < 0.05;
-        const pull = landing ? 1 : 1 - Math.exp(-seconds * 18);
-        const [dx, dz] = [(spot.x - touchAt.x) * pull, (spot.z - touchAt.z) * pull];
-        // O gesto deixa uma esteira: pontos ao longo do caminho, e não só no fim dele.
-        const length = Math.hypot(dx, dz);
-        if (!landing && length > 0.15) {
-          const drops = Math.min(Math.ceil(length / 2), 8);
-          for (let i = 1; i <= drops; i += 1) {
-            waves.push(touchAt.x + (dx * i) / drops + middle.x, touchAt.z + (dz * i) / drops + middle.z, 2.6, Math.min(0.035 + length * 0.012, 0.1));
-          }
-        }
-        touchAt.x += dx;
-        touchAt.z += dz;
-        if (pointer.press) waves.push(spot.x + middle.x, spot.z + middle.z, 5.2, 0.62);
-      }
-      pointer.press = false;
-      touchAt.power += ((spot ? 1 : 0) - touchAt.power) * (1 - Math.exp(-seconds * (spot ? 9 : 3)));
-      // Sem ninguém brincando, o campo roda a suíte sozinho de tempos em tempos.
-      if (spot) restUntil = Math.max(restUntil, time + 4);
-      if (time > restUntil && born > BOOT_SECONDS) {
-        restUntil = time + REST.every + Math.random() * REST.spread;
-        if (Math.random() < 0.62) waves.sweep(0.075);
-        else waves.push(summit.x + middle.x, summit.z + middle.z, 4.6, 0.5);
-      }
+    const { surface, texture } = ground;
+    const power = effort.value * terrain;
+    // Em aparelho lento o dedo encosta e sai entre dois quadros: o toque ainda vale no quadro seguinte.
+    const spot = terrain > 0.02 && (pointer.press || power > 0.01) ? touchGround() : null;
+    if (spot) {
+      // Da encosta de um morro para a de trás é um salto, e não um movimento: a mão reaparece lá.
+      const far = surface.calm || Math.hypot(spot.x - hand.x, spot.z - hand.z) > 40;
+      const pull = far ? 1 : 1 - Math.exp(-seconds * 24);
+      hand.x += (spot.x - hand.x) * pull;
+      hand.z += (spot.z - hand.z) * pull;
+      if (pointer.press) surface.tap(spot.x, spot.z);
     }
-    if (waves.advance(seconds)) {
-      bind("waves", gl.TEXTURE_2D, texture);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, waves.columns, waves.rows, gl.RG, gl.FLOAT, waves.data);
+    surface.follow(hand.x, hand.z, spot ? power : 0);
+    pointer.press = false;
+    if (surface.advance(seconds)) {
+      bind("surface", gl.TEXTURE_2D, texture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, surface.columns, surface.rows, gl.RED, gl.FLOAT, surface.data);
     }
   }
 
@@ -670,8 +652,6 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     refused.power = Math.max(refused.power - slow * 0.9, 0);
     jolt = Math.max(jolt - slow * 1.5, 0);
     passed.forEach((value, gate) => (passed[gate] = Math.max(value - slow * 1.1, 0)));
-    if (launched >= 0) launched = launched > LAUNCH_SECONDS ? -1 : launched + slow;
-    if (born >= 0) born += slow;
     spread.target = pointer.on && !touch ? 1 : 0.62;
     torch.on.target = pointer.on ? 1 : 0;
     torch.x = lerp(torch.x, (pointer.x + 1) / 2, 1 - Math.exp(-slow * 14));
@@ -680,7 +660,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     torch.on.step(slow * (touch && !pointer.on ? 0.25 : 1));
   }
 
-  /** O quanto a imagem ondula e separa as cores agora: forte no meio de uma passagem que anda, e no tranco de um acontecimento. */
+  /** O quanto a imagem ondula e separa as cores agora: de leve no meio de uma passagem que anda, e com força no tranco de um acontecimento. */
   function strain({ from, to, mix, rush }: FieldState, seconds: number) {
     const key = `${from}>${to}`;
     const pace = passing.key === key ? Math.abs(mix - passing.mix) / Math.max(seconds, 0.001) : 0;
@@ -690,7 +670,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     stir.step(seconds);
     const peak = 4 * mix * (1 - mix);
     const shock = jolt * jolt;
-    return { wave: peak * (0.18 + stir.value * 0.82) + shock * 0.5, split: peak * stir.value + shock * 0.9 + rush * rush * 0.4 };
+    return { wave: peak * (0.12 + stir.value * 0.38) + shock * 0.5, split: peak * stir.value * 0.3 + shock * 0.9 + rush * rush * 0.08 };
   }
 
   /** O grafo de frente: um vaivém lento, mais o que a pessoa girou. */
@@ -704,7 +684,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   function knobs(state: FieldState, at: Program["at"]) {
     const set = (kind: Kind, x: number, y = 0, z = 0, w = 0) => gl.uniform4f(at(`uKnob[${kinds.indexOf(kind)}]`), x, y, z, w);
     const view = (name: SceneName) => (state.from === name ? state.views[0] : state.views[1]);
-    set("terrain", born < 0 ? 0 : clamp(born / BOOT_SECONDS), launched < 0 ? 0 : launched / LAUNCH_SECONDS, 1);
+    const [one, two]: readonly [Scene, Scene] = [scenes[state.from], scenes[state.to]];
+    set("terrain", lerp(one.crest ?? two.crest ?? 0, two.crest ?? one.crest ?? 0, ease(state.mix)));
     set("strata", focus[0].value, focus[1].value, focus[2].value, turning.sheet);
     set("dial", score.value, turning.facts, flash.score, ease(view("trampo").open));
     gl.uniform1f(at("uGauge"), gaugeOf(view("trampo")));
@@ -757,7 +738,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     const tint = blend(one.tint, two.tint, pass);
     aim(shot, lerp(one.sway, two.sway, pass), state.rush);
     const terrain = (one.kind === "terrain" ? 1 - pass : 0) + (two.kind === "terrain" ? pass : 0);
-    simulate(seconds, terrain);
+    feel(seconds, terrain);
 
     const { plate: main, soft } = stage;
     const light = (at: (name: string) => WebGLUniformLocation | null) => {
@@ -776,7 +757,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     gl.bindVertexArray(solid);
     light(pin.at);
     gl.uniform1i(pin.at("uForms"), UNIT.forms);
-    gl.uniform1i(pin.at("uWaves"), UNIT.waves);
+    gl.uniform1i(pin.at("uSurface"), UNIT.surface);
     gl.uniform2i(pin.at("uHalf"), ground?.half.x ?? 0, ground?.half.z ?? 0);
     gl.uniformMatrix4fv(pin.at("uView"), false, matrix);
     gl.uniform3f(pin.at("uEye"), ...lens.from);
@@ -787,8 +768,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     gl.uniform4f(pin.at("uTrail"), trail.front * TRAIL.gap, trail.centre * TRAIL.gap, trail.count, trail.amp);
     gl.uniform4f(pin.at("uArc"), arc.from, arc.to, pointed.value, Number(arc.loss));
     gl.uniform4f(pin.at("uPassed"), ...passed);
-    gl.uniform3f(pin.at("uTouch"), launched >= 0 && ground ? ground.summit.x : touchAt.x, launched >= 0 && ground ? ground.summit.z : touchAt.z, touchAt.power * (launched >= 0 ? 0 : 1));
-    gl.uniform4f(pin.at("uPointer"), pointer.x, pointer.y, force.step(seconds), aspect);
+    gl.uniform4f(pin.at("uPointer"), pointer.x, pointer.y, effort.value, aspect);
     gl.uniform3f(pin.at("uGreen"), ...linear(tint));
     gl.uniform3f(pin.at("uAmber"), ...linear([0.94, 0.72, 0.29]));
     gl.uniform2f(pin.at("uFog"), ...shot.fog);
@@ -857,7 +837,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     // A frente da onda anda com a passagem, da esquerda para a direita, como os pinos.
     gl.uniform4f(final.at("uBend"), wave, split, lerp(-0.25, 1.25, state.mix), Math.sign(state.rush) || 1);
     gl.uniform4f(final.at("uTorch"), torch.x, torch.y, tall ? 0.2 : 0.27, torch.on.value);
-    gl.uniform4f(final.at("uGrid"), drift.x * 7, (state.scroll ?? 0) * 0.45 - drift.y * 7, MESH, main.width / cssWidth);
+    gl.uniform4f(final.at("uGrid"), drift.x * 3, (state.scroll ?? 0) * 0.45 - drift.y * 3, MESH, main.width / cssWidth);
     gl.uniform1f(final.at("uVeil"), veil.value);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
@@ -923,13 +903,15 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       time += seconds;
       advance(seconds, state.rush);
       shown = Math.min(shown + seconds / 0.7, 1);
-      const calmness = 1 - Math.exp(-seconds * 3.2);
+      const calmness = 1 - Math.exp(-seconds * 2.2);
       drift.x += (gaze.x - drift.x) * calmness;
       drift.y += (gaze.y - drift.y) * calmness;
-      pointer.speed = Math.hypot(pointer.x - pointer.lastX, pointer.y - pointer.lastY) / Math.max(seconds, 0.001);
-      pointer.lastX = pointer.x;
-      pointer.lastY = pointer.y;
-      force.target = pointer.on ? Math.min(0.5 + pointer.speed * 0.4, 1.15) : 0;
+      // Em alturas de tela por segundo, no relógio de verdade: num quadro atrasado o ponteiro andou mais, e não mais rápido.
+      const speed = Math.hypot((pointer.x - pointer.lastX) * aspect, pointer.y - pointer.lastY) / 2 / Math.max(gap / 1000, 0.001);
+      [pointer.lastX, pointer.lastY] = [pointer.x, pointer.y];
+      // A raiz deixa ver a passada lenta sem que a rápida exploda: do devagar ao teto, a reação só dobra.
+      effort.target = pointer.on ? Math.min(Math.sqrt(speed / FULL_SPEED), 1) : 0;
+      effort.step(seconds);
       const skip = half || (thrift && refresh < 20);
       if (skip && odd) return true;
       ensure(turn.pass.from);
@@ -954,6 +936,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     pointer(x, y, press) {
       pointer.x = (x / cssWidth) * 2 - 1;
       pointer.y = 1 - (y / cssHeight) * 2;
+      // Quem chega de fora, ou encosta o dedo, aparece ali: não veio correndo do último lugar.
+      if (!pointer.on) [pointer.lastX, pointer.lastY] = [pointer.x, pointer.y];
       pointer.on = true;
       pointer.press ||= press;
       if (!touch) [gaze.x, gaze.y] = [pointer.x, pointer.y];
@@ -1001,22 +985,16 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
         heat.target = number ? 1 : 0;
       } else if (name === "veil") veil.target = clamp(number);
       else if (name === "reveal") reveal = number;
-      else if (name === "launch") launched = 0;
-      else if (name === "complete") ground?.waves.fill();
-      else if (name === "pulse" && ground) {
-        ground.waves.push(ground.summit.x + ground.half.x, ground.summit.z + ground.half.z, 5, 0.7);
-        restUntil = time + REST.every;
-      }
+      else if (name === "pulse" && ground) ground.surface.tap(ground.summit.x + ground.half.x, ground.summit.z + ground.half.z);
     },
     project,
     photo: sample,
     lit() {
-      if (!ground) return 0;
-      const { waves, presence, present } = ground;
-      if (waves.calm) return 0;
-      let sum = 0;
-      for (let at = 0; at < presence.length; at += 1) if (presence[at]! > 0.2) sum += Math.min(waves.data[at * 2 + 1]! / 0.77, 1);
-      return sum / present;
+      if (!ground || ground.surface.calm) return 0;
+      const { surface, presence, present } = ground;
+      let count = 0;
+      for (let at = 0; at < presence.length; at += 1) if (presence[at]! > 0.2 && surface.data[at]! > LIT) count += 1;
+      return count / present;
     },
     prepare(route) {
       const kind = route.map((name) => scenes[name].kind).find((name) => !built.has(name));
@@ -1035,10 +1013,6 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       thrift = on;
     },
     stats: () => ({ gpu, step, half, refresh }),
-    boot(instant = false) {
-      if (born < 0) born = instant ? BOOT_SECONDS : 0;
-      restUntil = time + (instant ? 1 : BOOT_SECONDS + REST.first);
-    },
     destroy() {
       listening.abort();
       gl.getExtension("WEBGL_lose_context")?.loseContext();

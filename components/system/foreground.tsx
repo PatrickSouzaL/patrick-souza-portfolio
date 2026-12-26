@@ -18,7 +18,7 @@ const sides: Record<"left" | "right", readonly Pin[]> = {
 
 /**
  * O plano mais perto da câmera: pinos fora de foco que passam mais depressa que a página. Vivem rente às duas bordas da
- * tela, na margem, onde não há texto.
+ * tela, na margem, onde não há texto. A trajetória, que usa a tela inteira, fica acima dele.
  */
 export function Foreground() {
   return (

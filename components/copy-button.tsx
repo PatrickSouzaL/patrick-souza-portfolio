@@ -34,7 +34,7 @@ export function CopyButton({ value, text, className = "", onCopied }: CopyButton
           () => setState("failed"),
         )
       }
-      className={`relative min-h-11 shrink-0 cursor-pointer px-4 text-ink sm:px-5 ${className}`}
+      className={`relative min-h-12 shrink-0 cursor-pointer px-4 text-control text-ink sm:px-5 ${className}`}
     >
       <span className="text-link">{state === "failed" ? text.failed : text.idle}</span>
       {/* O aviso cobre o botão em vez de alargá-lo: nada ao lado sai do lugar. */}

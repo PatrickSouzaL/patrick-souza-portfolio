@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { Ui } from "@/content/dictionary";
 import { useChoice } from "@/lib/choice";
 import { neutralPath } from "@/lib/locale";
-import { isStill } from "@/lib/motion";
+import { isStill, MICRO } from "@/lib/motion";
 import { onRoute, reading, type Stop } from "@/lib/route";
 import { onNotice } from "@/lib/system";
 import { FINE, STILL, useMedia } from "@/lib/use-media";
@@ -74,10 +74,11 @@ export function StatusBar({ text, since }: StatusBarProps) {
     };
   }, [path, text]);
 
-  // Situação: o que o fundo vivo diz de si mesmo e se há rede.
+  // Situação: se há rede e se o fundo está no modo calmo. Com a página já respondendo, o sistema está no ar: `starting` é
+  // só o que o HTML diz antes de este código chegar.
   useEffect(() => {
     const root = document.documentElement;
-    const read = (): State => (!navigator.onLine ? "offline" : root.dataset.field === "still" ? "calm" : root.dataset.field === "live" ? "running" : "starting");
+    const read = (): State => (!navigator.onLine ? "offline" : root.dataset.field === "still" ? "calm" : "running");
     const paint = () => {
       const value = read();
       const words = text.states[value];
@@ -112,15 +113,23 @@ export function StatusBar({ text, since }: StatusBarProps) {
     return () => clearInterval(timer);
   }, [since]);
 
+  // Um aviso por vez: o que ainda está na barra apaga por inteiro antes de as palavras mudarem.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const release = onNotice((words) => {
-      const line = message.current;
-      if (!line) return;
+      const [box, line] = [bar.current, message.current];
+      if (!box || !line) return;
       clearTimeout(timer);
-      line.textContent = words;
-      line.dataset.on = "true";
-      timer = setTimeout(() => line.removeAttribute("data-on"), NOTICE);
+      const free = getComputedStyle(line).opacity === "0";
+      delete box.dataset.notice;
+      timer = setTimeout(
+        () => {
+          line.textContent = words;
+          box.dataset.notice = "";
+          timer = setTimeout(() => delete box.dataset.notice, NOTICE);
+        },
+        free ? 0 : MICRO,
+      );
     });
     return () => {
       clearTimeout(timer);
@@ -131,19 +140,21 @@ export function StatusBar({ text, since }: StatusBarProps) {
   return (
     <aside ref={bar} aria-label={text.label} className="status-bar">
       <div className="shell flex h-full items-center gap-x-5 max-md:gap-x-3 max-md:px-4">
-        <p className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="status-dot" />
-          <span className="truncate text-ink">
-            <span ref={unit} />
-            <span className="max-md:hidden">.service</span>
-          </span>
-          <span ref={state} className="shrink-0">
-            {text.states.starting}
-          </span>
-        </p>
-        {/* O mesmo resultado já é dito ao lado de quem o provocou: aqui ele só se repete para quem vê. */}
-        <span ref={message} aria-hidden="true" className="status-message" />
-        <p className="status-clock ml-auto">
+        <div className="status-line">
+          <p className="status-base">
+            <span aria-hidden="true" className="status-dot" />
+            <span className="truncate text-ink">
+              <span ref={unit} />
+              <span className="max-md:hidden">.service</span>
+            </span>
+            <span ref={state} className="shrink-0">
+              {text.states.starting}
+            </span>
+          </p>
+          {/* O mesmo resultado já é dito ao lado de quem o provocou: aqui ele só se repete para quem vê. */}
+          <span ref={message} aria-hidden="true" className="status-message" />
+        </div>
+        <p className="status-clock">
           <span className="max-lg:hidden">
             {text.age} <span ref={age} className="status-age" />
           </span>

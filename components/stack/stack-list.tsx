@@ -45,7 +45,7 @@ export function StackList({ items, levels, links, text, filter }: StackListProps
             {/* Quem inclina é a placa de dentro: a de fora desliza de lugar quando o filtro muda. */}
             <div data-tilt="6" className="tilt panel stack-card">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <h3 className="lift text-[1.1875rem] leading-snug font-semibold">{item.name}</h3>
+                <h3 className="lift text-title leading-snug font-semibold">{item.name}</h3>
                 <p className="stack-levels">
                   {item.levels.map((level) => (
                     <span key={level} data-level={level} className="level">
@@ -54,11 +54,11 @@ export function StackList({ items, levels, links, text, filter }: StackListProps
                   ))}
                 </p>
               </div>
-              <p className="mt-1">
+              <p className="mt-1 text-base">
                 <span className="sr-only">{text.use} </span>
                 {item.use}
               </p>
-              <p className="mt-1 text-soft">
+              <p className="mt-1 text-base text-soft">
                 <strong className="text-ink">{text.goal} </strong>
                 {item.goal}
               </p>

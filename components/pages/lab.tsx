@@ -12,7 +12,7 @@ export function LabPage({ t }: { t: Dictionary }) {
     <main id="conteudo" data-stop="lab" data-scene="opening" className="relative isolate">
       <SceneStill scene="opening" eager />
       <header className="shell grid-12 gap-y-8 pt-28 pb-8 md:pt-40 lg:pt-44 lg:pb-16">
-        <div data-quiet="" className="col-span-12 lg:col-span-7">
+        <div data-quiet="" className="over-still col-span-12 lg:col-span-7">
           <h1 data-plane="12" className="display-1">
             {text.title}
           </h1>
@@ -36,8 +36,8 @@ export function LabPage({ t }: { t: Dictionary }) {
       {snippets.map((item) => (
         <section key={item.slug} id={item.slug} className="section" aria-labelledby={`${item.slug}-titulo`}>
           <div className="shell grid-12 items-start gap-y-8">
-            <div data-reveal="" data-quiet="" className="col-span-12 lg:sticky lg:top-28 lg:col-span-4">
-              <h2 id={`${item.slug}-titulo`} className="text-[clamp(1.5rem,2.2vw,2rem)] leading-tight font-semibold tracking-tight text-balance">
+            <div data-reveal="" data-quiet="" className="over-still col-span-12 lg:sticky lg:top-28 lg:col-span-4">
+              <h2 id={`${item.slug}-titulo`} className="text-[clamp(1.375rem,1.8vw,1.75rem)] leading-tight font-semibold tracking-tight text-balance">
                 {item.title}
               </h2>
               <p className="mt-5">{item.problem}</p>
@@ -68,7 +68,7 @@ export function LabPage({ t }: { t: Dictionary }) {
           <pre tabIndex={0} role="region" aria-label={text.result} className="panel overflow-x-auto px-5 py-5 text-code">
             {result}
           </pre>
-          <figcaption data-quiet="" className="mt-3 text-base text-mute">{page.closing.resultNote}</figcaption>
+          <figcaption data-quiet="" className="mt-3 text-note text-mute">{page.closing.resultNote}</figcaption>
         </figure>
       </section>
     </main>

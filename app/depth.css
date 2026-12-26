@@ -222,7 +222,7 @@
     /* A margem fora da coluna da página, nos dois lados: a mesma conta de `shell`. */
     --margin: calc(max((100vw - 88rem) / 2, 0px) + clamp(1.25rem, 3.6vw, 3.5rem));
     position: fixed;
-    z-index: 14;
+    z-index: 13;
     inset: 0;
     contain: strict;
     opacity: 0;
@@ -271,6 +271,15 @@
   .cta[data-pulled],
   .quiet-button[data-pulled] {
     transition: none;
+  }
+  /* As tentativas de burlar a regra: duas por linha, com o texto em até duas linhas. */
+  .attacks .quiet-button {
+    justify-content: space-between;
+    gap: 0.375rem;
+    min-height: 2.875rem;
+    padding: 0.375rem 0.625rem;
+    font-size: var(--text-control);
+    text-align: left;
   }
   /* O sensor do aparelho, na linha do contador e na outra ponta: não ocupa altura nenhuma da página. */
   .quiet-button.hero-sensor {

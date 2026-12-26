@@ -4,7 +4,7 @@ import { STILL } from "./use-media";
 /** A mesma gramática de `app/globals.css`, para o que o CSS não sabe sequenciar. */
 export const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const MICRO = 150;
-export const REVEAL = 500;
+export const REVEAL = 320;
 export const SIGNATURE = 900;
 
 export const isStill = () => matchMedia(STILL).matches;
