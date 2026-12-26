@@ -7,7 +7,7 @@ import { allPages, center, expectNoSidewaysScroll, frames, jump, openReady, page
 /** Quantas telas a home pode ter. O celular é a versão editada da página: resumo primeiro, detalhe sob demanda. */
 const sizes = [
   { width: 360, height: 780, screens: 13.2 },
-  { width: 390, height: 844, screens: 11.7 },
+  { width: 390, height: 844, screens: 11.9 },
   { width: 430, height: 932, screens: 10.7 },
 ] as const;
 
@@ -73,6 +73,60 @@ test.describe("toque", () => {
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(button).toBeFocused();
+  });
+
+  // Quem mede a página, ou a trava, para a viagem no lugar. Duas vezes antes de ela andar, ou várias no meio do caminho.
+  for (const { when, early, late } of [
+    { when: "antes do primeiro passo", early: 2, late: 0 },
+    { when: "no meio do caminho", early: 0, late: 6 },
+  ]) {
+    test(`menu: a viagem cortada ${when} recomeça, e chega`, async ({ page }) => {
+      await openReady(page, "/");
+      await page.evaluate(
+        ([early, late]) => {
+          const cut = () => scrollTo({ top: scrollY, behavior: "instant" });
+          const real = Element.prototype.scrollIntoView;
+          let [before, during, last] = [early!, late!, 0];
+          Element.prototype.scrollIntoView = function (...options) {
+            real.apply(this, options);
+            if ((before -= 1) >= 0) cut();
+          };
+          addEventListener("scroll", () => {
+            if (during === 0 || scrollY - last < 300) return;
+            [during, last] = [during - 1, scrollY];
+            cut();
+          });
+        },
+        [early, late],
+      );
+      await page.getByRole("button", { name: "Menu" }).tap();
+      await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Stack" }).tap();
+      await expect(page.getByRole("heading", { level: 2, name: "Stack e estudos" })).toBeInViewport({ timeout: 15_000 });
+    });
+  }
+
+  test("a página é medida de novo sem sair do lugar, e nada corta a inércia do dedo", async ({ page }) => {
+    await page.addInitScript(() => {
+      const moves: string[] = [];
+      const real = window.scrollTo.bind(window) as (...to: unknown[]) => void;
+      window.scrollTo = (...to: unknown[]) => (moves.push(JSON.stringify(to)), real(...to));
+      Object.assign(window, { moves });
+    });
+    await openReady(page, "/");
+    // A foto se revela conforme sobe pela tela. Depois de ela estar pronta, os blocos de cima abrem, e a página cresce muito.
+    const photo = page.locator("#sobre .portrait");
+    const bring = (centre: number) => photo.evaluate((frame, at) => scrollBy({ top: frame.getBoundingClientRect().top + frame.clientHeight / 2 - innerHeight * at, behavior: "instant" }), centre);
+    await bring(1.7);
+    await expect(photo).toHaveAttribute("data-armed", "");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((item) => (item.open = true)));
+    // No meio do caminho dela, a foto está pela metade: só dá certo com as medidas novas.
+    await expect
+      .poll(async () => {
+        await bring(0.81);
+        return photo.evaluate((frame) => Number(frame.style.getPropertyValue("--shown")));
+      })
+      .toBeCloseTo(0.5, 1);
+    expect(await page.evaluate(() => (window as unknown as { moves: string[] }).moves)).toEqual([]);
   });
 
   test("terminal: o ícone abre de verdade", async ({ page }) => {
@@ -303,6 +357,14 @@ test.describe("toque", () => {
     await expect(next).toHaveAttribute("aria-disabled", "true");
     await back.tap();
     await expect(head).toContainText(`${total - 1}/${total}`);
+    // Dois toques antes de a fileira parar andam dois marcos: o segundo conta a partir de onde ela vai chegar, mesmo que o
+    // aviso de que a viagem anterior acabou só chegue entre um e outro.
+    await back.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      document.querySelector(".trail-row")!.dispatchEvent(new Event("scrollend"));
+      button.click();
+    });
+    await expect(head).toContainText(`${total - 3}/${total}`);
   });
 
   test("vagas do Trampo.app: as três inteiras na tela, com a nota de cada uma", async ({ page }) => {

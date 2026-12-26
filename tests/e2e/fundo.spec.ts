@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PHONE_SHARE, totalTests } from "../../content/suites.ts";
-import { brightness, center, hideTab, jump, openReady, pages, phone, settled, unfold, watchErrors, withScene } from "./apoio.ts";
+import { brightness, center, hideTab, jump, openReady, pages, phone, settled, swipe, tones, unfold, watchErrors, withScene } from "./apoio.ts";
 
 type Counted = Window & { draws: number; pins: number; pairs: Set<unknown> };
 
@@ -313,17 +313,55 @@ test("badge: inclina com o mouse, tem espessura, e o elemento inteiro leva ao Cr
 test.describe("celular", () => {
   test.use({ ...phone(390, 844), deviceScaleFactor: 3 });
 
-  test("metade dos pinos, resolução contida e resposta ao toque", async ({ page }) => {
+  test("menos pinos, resolução contida: o dedo não mexe na malha, e é a rolagem que acende os testes", async ({ page }) => {
     const { pins } = await countDraws(page);
     await page.goto("/");
     await live(page);
     expect(await pins()).toBe(totalTests / PHONE_SHARE);
     expect(await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.width / canvas.clientWidth)).toBeLessThanOrEqual(1.5);
     const most = await watchLit(page);
-    await page.touchscreen.tap(200, 480);
-    await expect.poll(most, { timeout: 40_000, intervals: [60] }).toBeGreaterThan(0);
+    await page.touchscreen.tap(200, 560);
+    await page.waitForTimeout(700);
+    expect(await most()).toBe(0);
+
+    await swipe(page, 374, 680, 330);
+    await expect.poll(most, { timeout: 40_000, intervals: [60] }).toBeGreaterThan(totalTests * 0.02);
+    // Parou de rolar, a onda se apaga: nenhuma luz fica para trás.
     await expect.poll(() => lit(page), { timeout: 40_000, intervals: [100] }).toBe(0);
-    expect(await most()).toBeLessThan(LOCAL);
+    // Uma frente que atravessa o relevo, e nunca ele inteiro aceso, nem no puxão mais rápido.
+    expect(await most()).toBeLessThan(totalTests * 0.5);
+  });
+
+  test("contato: o relevo aparece embaixo dos canais, e a rolagem até o fim da página o acende", async ({ page }) => {
+    test.slow();
+    await openReady(page, "/");
+    await live(page);
+    await center(page, "#contato .channels");
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    await jump(page, end);
+    // A faixa livre entre os canais e o rodapé, sem o botão do sensor.
+    const strip = () =>
+      page.evaluate(() => {
+        const [channels, footer] = ["#contato .channels", "footer"].map((selector) => document.querySelector(selector)!.getBoundingClientRect());
+        return { x: 12, y: channels!.bottom + 14, width: 300, height: footer!.top - channels!.bottom - 28 };
+      });
+    const patience = { timeout: process.env.CI ? 90_000 : 15_000 };
+    const now = async () => tones(page, await strip());
+    // Texto guardado em acordeão tem medida e não está na tela: contado pela máscara de leitura, ele apagava esta faixa.
+    await expect.poll(async () => (await now()).light, patience).toBeGreaterThan(32);
+    const still = (await now()).green;
+    let most = 0;
+    await expect
+      .poll(async () => {
+        await jump(page, end - 210);
+        await page.waitForTimeout(700);
+        const pull = swipe(page, 374, 640, 220);
+        for (let look = 0; look < 8; look += 1) most = Math.max(most, (await now()).green);
+        await pull;
+        return most;
+      }, patience)
+      .toBeGreaterThan(still + 5);
+    await expect.poll(async () => (await now()).green, patience).toBeLessThan(still + 2);
   });
 
   test("Trampo.app: o anel da nota acende até a nota, sem o texto ao lado o apagar", async ({ page }) => {

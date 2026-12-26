@@ -39,7 +39,7 @@ export function ExtensionPopup({ demo, text, job, result, pointed }: ExtensionPo
   return (
     <div className="trampo-ui mx-auto w-full max-w-[24.375rem] p-(--pad) text-control leading-normal" style={{ "--total": result.lines.length } as CSSProperties}>
       <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
-        <p className="flex items-center gap-2 text-[1.0625rem] leading-tight font-semibold">
+        <p className="flex items-center gap-2 text-base leading-tight font-semibold">
           <span aria-hidden="true" className="ui-logo">
             T
           </span>
@@ -49,10 +49,10 @@ export function ExtensionPopup({ demo, text, job, result, pointed }: ExtensionPo
       </div>
 
       <div className="ui-card mt-(--step) p-(--pad)">
-        <p className="font-semibold">{job.title}</p>
+        <p className="text-base leading-snug font-semibold">{job.title}</p>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p>
-            <span data-score="" className="inline-block min-w-[2ch] font-mono text-[2.5rem] leading-none font-bold tracking-tight tabular-nums">
+            <span data-score="" className="inline-block min-w-[2ch] font-mono text-[2.25rem] leading-none font-bold tracking-tight tabular-nums">
               {result.score}
             </span>
             <span className="ui-muted"> {text.outOf}</span>
@@ -70,7 +70,7 @@ export function ExtensionPopup({ demo, text, job, result, pointed }: ExtensionPo
           ))}
         </div>
         <div key={job.id} className="enter mt-2 space-y-1.5">
-          <p>{summarize(demo.dimensions, demo.report, result)}</p>
+          <p className="text-base leading-normal">{summarize(demo.dimensions, demo.report, result)}</p>
           {result.fatal && (
             <p className="flex gap-2 font-semibold text-[var(--ui-bad)]">
               <Icon name="alert" className="mt-0.5 size-5" />

@@ -1,11 +1,13 @@
-import { onFrame } from "@/lib/frame";
+import { onFrame, page } from "@/lib/frame";
 import { gaze } from "@/lib/gaze";
 import { fitCanvas, loadTexture, makeBrush, sharpness, sourceOf } from "@/lib/gl";
+import { FINE } from "@/lib/use-media";
 
 /*
  * A foto viva. Um mapa de profundidade diz o que está perto e o que está longe, e o olhar desloca cada ponto conforme a
- * distância dele. O ponteiro deixa um rastro que escorre como tinta: por onde ele passa, a foto se parte em quadradinhos
- * e some, deixando ver os pinos do fundo, e depois se refaz sozinha.
+ * distância dele. No celular o olhar é a rolagem: a foto vira de um lado para o outro enquanto sobe pela tela. O ponteiro
+ * deixa um rastro que escorre como tinta: por onde ele passa, a foto se parte em quadradinhos e some, deixando ver os
+ * pinos do fundo, e depois se refaz sozinha.
  */
 
 /** Até quanto o que está mais longe ou mais perto anda, em fração da largura e da altura da foto. */
@@ -83,6 +85,9 @@ export interface Session {
   signal: AbortSignal;
 }
 
+/** No celular a foto se desenha até 30 vezes por segundo: o olhar ali anda devagar, e a rolagem vem primeiro. */
+const PACE = 30;
+
 const approach = (from: number, to: number, seconds: number, rate: number) => from + (to - from) * (1 - Math.exp(-seconds * rate));
 
 /** Põe a foto viva no lugar da imagem. Se a placa de vídeo não der conta, a imagem continua onde está. */
@@ -118,17 +123,23 @@ export async function develop(frame: HTMLElement, image: HTMLImageElement, { dep
 
   const before = { x: hand.x, y: hand.y, shown: -1, width: 0 };
   const eye = { x: 0, y: 0 };
+  const touch = !matchMedia(FINE).matches;
+  const goal = touch ? { x: 0, y: 0 } : gaze;
+  /** Onde o meio da foto mora na página. Só no toque. */
+  let middle = 0;
   let wet = 0;
   let last = 0;
 
   function paint(now: number) {
-    if (!gl) return;
+    if (!gl || (touch && last && now - last < 1000 / PACE - 2)) return;
     const seconds = Math.min((now - (last || now - 8)) / 1000, 0.05);
     last = now;
-    [eye.x, eye.y] = [approach(eye.x, gaze.x, seconds, 5), approach(eye.y, gaze.y, seconds, 5)];
+    // De baixo para cima da tela, de -1 a 1.
+    if (touch) goal.x = goal.y = Math.min(Math.max(1 - ((middle - page.y) / page.view) * 2, -1), 1);
+    [eye.x, eye.y] = [approach(eye.x, goal.x, seconds, 5), approach(eye.y, goal.y, seconds, 5)];
     wet = Math.max(hand.power, wet * Math.exp(-seconds * 1.8));
     const { clientWidth: width, clientHeight: height } = frame;
-    const calm = Math.abs(eye.x - gaze.x) + Math.abs(eye.y - gaze.y) < 0.002 && wet < 0.02;
+    const calm = Math.abs(eye.x - goal.x) + Math.abs(eye.y - goal.y) < 0.002 && wet < 0.02;
     if (calm && before.shown === shown.by && before.width === width) return;
     [before.shown, before.width] = [shown.by, width];
 
@@ -168,6 +179,7 @@ export async function develop(frame: HTMLElement, image: HTMLImageElement, { dep
   const watcher = new IntersectionObserver(([entry]) => {
     stop?.();
     last = 0;
+    if (entry) middle = entry.boundingClientRect.top + scrollY + entry.boundingClientRect.height / 2;
     stop = entry?.isIntersecting ? onFrame(paint) : undefined;
   });
   const end = () => {

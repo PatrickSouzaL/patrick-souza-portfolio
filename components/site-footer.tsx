@@ -9,7 +9,7 @@ export function SiteFooter({ t }: { t: Dictionary }) {
   const text = t.ui.footer;
   return (
     <footer className="border-t border-ink/10">
-      <div data-quiet="" className="shell flex flex-wrap items-center gap-x-8 gap-y-1 py-5 text-note text-mute md:py-8">
+      <div data-quiet="" className="shell flex flex-wrap items-center gap-x-8 gap-y-1 py-4 text-note text-mute md:py-8">
         <p className="mr-auto">
           <span className="font-semibold text-ink">{name}</span>
           <span className="block">

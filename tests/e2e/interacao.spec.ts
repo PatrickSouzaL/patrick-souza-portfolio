@@ -58,7 +58,7 @@ for (const width of [1366, 390]) {
         const style = getComputedStyle(element);
         const size = parseFloat(style.fontSize);
         const isMono = style.fontFamily.includes("JetBrains");
-        if (size < 13) tiny.add(`${size}px ${text.slice(0, 40)}`);
+        if (size < 12.5) tiny.add(`${size}px ${text.slice(0, 40)}`);
         // Abaixo do corpo ficam rótulo, nota e código. Parágrafo é leitura, e leitura não encolhe.
         if (size < 15 && !isMono && text.length > 130) small.add(`${size}px ${text.slice(0, 60)}`);
         // Letra pequena e cinza-claro não andam juntos. A prévia do produto tem as cores dela.
@@ -83,7 +83,7 @@ for (const width of [1366, 390]) {
     expect(report.faint).toEqual([]);
     expect(report.tight).toEqual([]);
     expect(report.mono).toEqual([]);
-    const [name, body] = width < 1024 ? [[44, 48], [17, 18]] as const : [[56, 72], [16, 18]] as const;
+    const [name, body] = width < 1024 ? [[40, 44], [16, 17]] as const : [[44, 64], [15, 17]] as const;
     expect(report.h1.size).toBeGreaterThanOrEqual(name[0]);
     expect(report.h1.size).toBeLessThanOrEqual(name[1]);
     expect(report.h1.ratio).toBeGreaterThanOrEqual(1.075);

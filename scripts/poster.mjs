@@ -6,6 +6,7 @@ import { chromium } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire, stripTypeScriptTypes } from "node:module";
+import { PHONE_SHARE, totalTests } from "../content/suites.ts";
 
 // O sharp já vem com o Next, que o usa para otimizar imagens.
 const sharp = createRequire(createRequire(import.meta.url).resolve("next/package.json"))("sharp");
@@ -47,13 +48,14 @@ async function studio(width, height, pins) {
   await page.evaluate(
     async ({ pins, tall }) => {
       const { createField } = await import("/components/field/engine");
-      window.field = createField({ canvas: document.querySelector("canvas"), pins, tall, touch: tall, onLost: () => {} });
+      // Sem o ritmo do celular: a foto sai na melhor qualidade, quadro a quadro.
+      window.field = createField({ canvas: document.querySelector("canvas"), pins, tall, touch: false, onLost: () => {} });
       window.now = 1000;
       field.resize();
       window.run = async (state, seconds) => {
         for (let frame = 0; frame < seconds * 60; ) {
           now += 1000 / 60;
-          if (field.frame(now, state)) frame += 1;
+          if (field.frame(now, state) === "drawn") frame += 1;
           else await new Promise((next) => setTimeout(next, 8));
           if (frame % 20 === 19) await new Promise(requestAnimationFrame);
         }
@@ -105,7 +107,7 @@ const frames = {
 };
 
 async function docked([name, { screen, cut: [width, height], span, lift, seconds, states }]) {
-  const page = await studio(...screen, 10784);
+  const page = await studio(...screen, totalTests);
   const clip = { x: (screen[0] - width) / 2, y: (screen[1] - height) / 2, width, height };
   let spots = [];
   for (const [suffix, signals] of Object.entries(states)) {
@@ -130,7 +132,7 @@ async function docked([name, { screen, cut: [width, height], span, lift, seconds
   return [name, { width, height, spots }];
 }
 
-/** O cartão é a abertura do site, sem menu nem botões. */
+/** O cartão é a abertura do site, sem menu nem botões, e com letra própria: ele é visto pequeno, no meio de uma conversa. */
 async function card(path, file) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, bypassCSP: true });
   await page.goto(new URL(path, site).href);
@@ -140,7 +142,8 @@ async function card(path, file) {
       .hero .shell { padding-top: 5.5rem !important }
       .hero-copy { grid-column: 1 / -1 !important }
       .hero-name { font-size: 5.25rem !important }
-      .hero-role { font-size: 2.875rem !important }`,
+      .hero-role { font-size: 2.875rem !important }
+      .hero-lead { font-size: 1.125rem !important }`,
   });
   await page.locator("html[data-field=live]").waitFor();
   // No cartão o texto está no céu, longe do relevo: sem a máscara de leitura, o cume aparece inteiro.
@@ -159,7 +162,7 @@ async function card(path, file) {
   console.log(file);
 }
 
-await Promise.all([stills("", 1600, 900, 10784), stills("-retrato", 720, 1440, 5392)]);
+await Promise.all([stills("", 1600, 900, totalTests), stills("-retrato", 720, 1440, totalTests / PHONE_SHARE)]);
 const lines = [];
 for (const frame of Object.entries(frames)) {
   const [name, data] = await docked(frame);

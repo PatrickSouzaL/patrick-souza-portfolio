@@ -37,7 +37,7 @@ export function onVisit(piece: Element, assemble: () => void) {
  */
 export const targetOf = (hash: string) => document.getElementById(hash.replace(/^#/, ""));
 
-/** Folga para dar a viagem por terminada, em pixels, e quantas vezes corrigir o rumo. */
+/** Folga para dar a viagem por terminada, em pixels, e quantas vezes seguidas insistir sem sair do lugar. */
 const LANDED = 6;
 const TRIES = 3;
 /** Sem rolagem por este tempo, em milissegundos, a página parou. */
@@ -52,6 +52,7 @@ const STALLED = 700;
 export function landings() {
   let heading: Element | null = null;
   let tries = 0;
+  let nearest = Infinity;
   let timer: ReturnType<typeof setTimeout>;
   const forget = () => (heading = null);
   const check = () => {
@@ -59,8 +60,14 @@ export function landings() {
     const margin = Number.parseFloat(getComputedStyle(heading).scrollMarginTop) + Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
     const left = heading.getBoundingClientRect().top - margin;
     const end = left > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - LANDED;
-    if (Math.abs(left) <= LANDED || end || (tries += 1) > TRIES) return forget();
+    if (Math.abs(left) <= LANDED || end) return forget();
+    // Quem chegou mais perto desde a última conferência não está preso: a página só engasgou, ou foi medida, no caminho.
+    tries = Math.abs(left) < nearest - LANDED ? 1 : tries + 1;
+    nearest = Math.min(nearest, Math.abs(left));
+    if (tries > TRIES) return forget();
     heading.scrollIntoView();
+    // Este pedido também pode ser cortado antes do primeiro passo, e sem passo nenhum a rolagem não avisa: confere de novo.
+    wait(STALLED);
   };
   const wait = (delay: number) => {
     clearTimeout(timer);
@@ -71,6 +78,7 @@ export function landings() {
     if (!link || link.pathname !== location.pathname || event.ctrlKey || event.metaKey || event.shiftKey) return;
     heading = targetOf(link.hash);
     tries = 0;
+    nearest = Infinity;
     visit(heading);
     wait(STALLED);
   };

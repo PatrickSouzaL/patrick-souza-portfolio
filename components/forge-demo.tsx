@@ -63,7 +63,7 @@ export function ForgeDemo({ forge, text, locale }: { forge: Dictionary["forge"];
         </div>
         <output className="block self-end" aria-live="polite">
           <span className="block text-note text-soft">{text.recorded}</span>
-          <span className="mt-1 block font-mono text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatCents(recorded, locale)}</span>
+          <span className="mt-1 block font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{formatCents(recorded, locale)}</span>
           <span className="mt-3 block">
             {claimed === recorded ? text.same : fill(text.ignored, { value: formatCents(claimed, locale) })}
           </span>

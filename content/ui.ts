@@ -43,6 +43,8 @@ export const ui = {
     place: "BH",
     age: "no ar há",
     trail: "rastro",
+    /** Só no toque, e só nas três cenas em que inclinar o aparelho mostra outro lado da figura. */
+    tilt: { label: "Mover esta cena inclinando o aparelho", on: "sensor ligado: incline o aparelho", none: "sem sensor: a rolagem move a cena" },
     map: "Seções da página",
     home: "Início",
   },
@@ -64,9 +66,7 @@ export const ui = {
     contact: "Falar comigo",
     lit: "{count} de {total} testes acesos",
     mouse: "Cada pino é um teste: passe o cursor",
-    touch: "Cada pino é um teste: passe o dedo",
-    /** Só no toque: a cena passa a seguir a inclinação do aparelho. */
-    sensor: { label: "Inclinar a cena com o aparelho", on: "sensor ligado: incline o aparelho", none: "sem sensor: a cena segue sozinha" },
+    touch: "Role para ver os testes acenderem",
   },
   card: {
     label: "Resumo do perfil",
@@ -77,7 +77,19 @@ export const ui = {
     ci: "CI do {name}",
     keys: "para explorar via comandos",
   },
-  projects: { title: "O que eu construo", outOf: "de 100", local: "Espaço local ocupado", life: "Vida útil do SSD" },
+  projects: {
+    title: "O que eu construo",
+    outOf: "de 100",
+    local: "Espaço local ocupado",
+    life: "Vida útil do SSD",
+    /** Só no computador: a prévia ao lado da lista, solta ou fixada por um clique. */
+    preview: "Prévia do projeto",
+    hint: "Clique em um projeto para fixar a prévia",
+    pin: "Fixar a prévia: {name}",
+    pinned: "Fixado",
+    go: "Ir para a seção",
+    release: "Soltar",
+  },
   trampo: { topics: "Motivo, privacidade e custo", how: "Como funciona, em três passos", about: "O que é, links e arquitetura" },
   lancaqi: { topics: "Arquitetura, segurança e stack", path: "Por onde passa cada valor", enlarge: "Ampliar", close: "Fechar", shot: "Tela real, com dados fictícios" },
   aws: {
@@ -99,7 +111,7 @@ export const ui = {
     goal: "Objetivo:",
     links: "Trabalha junto com: {names}.",
     path: "Caminho até a produção",
-    spin: "Arraste para girar",
+    spin: { mouse: "Arraste para girar", touch: "Role para girar, toque em um nó" },
     whole: "As dez tecnologias por extenso",
   },
   about: { title: "Sobre e trajetória", trail: "Trajetória, do mais recente ao mais antigo", kinds: { trabalho: "Trabalho", formacao: "Formação", certificacao: "Certificação" } },
@@ -197,6 +209,9 @@ export const ui = {
     reading: "Lendo {place}",
     scanned: "varredura completa",
     back: "Disco inteiro",
+    /** Só no computador, ao lado do título do mapa. */
+    open: "clique em um bloco para abrir a pasta",
+    close: "Esc ou um clique fora volta ao disco inteiro",
     whole: "Relatório e código PowerShell",
     noticeScan: "disco: {count} arquivos varridos",
     map: "Mapa das pastas do disco: {count} blocos com área proporcional ao tamanho. Os botões a seguir abrem cada pasta e trazem os mesmos valores.",

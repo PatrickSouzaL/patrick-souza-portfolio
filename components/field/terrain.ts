@@ -17,13 +17,15 @@ export interface Field {
   aspect: number;
   /** De onde a câmera olha, para ordenar os pinos do mais perto para o mais longe. */
   eye: readonly [x: number, z: number];
+  /** Lado de cada célula no mundo. Com menos pinos cada um é maior, e o campo ocupa o mesmo lugar. */
+  cell: number;
   /** Aproxima as colinas quando o campo tem menos pinos. */
   grain: number;
 }
 
 export const fields = {
-  wide: { aspect: 1.75, eye: [-52, 112], grain: 1 },
-  phone: { aspect: 0.8, eye: [-24, 84], grain: 1.05 },
+  wide: { aspect: 1.75, eye: [-52, 112], cell: 1, grain: 1 },
+  phone: { aspect: 0.8, eye: [-24, 84], cell: Math.SQRT2, grain: 1.05 * Math.SQRT2 },
 } as const satisfies Record<string, Field>;
 
 /** Faixa da borda, em fração do raio, em que a malha se dissolve. */

@@ -1,4 +1,5 @@
 import { type Kind, PLATTER, PORTRAIT, TRAIL } from "./formations";
+import { fields } from "./terrain";
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 
@@ -46,6 +47,8 @@ export interface Scene {
   tint: Vec3;
   /** Quanto a câmera acompanha o ponteiro. */
   sway: number;
+  /** Quanto ela dá a volta, em graus, com o aparelho todo inclinado. Só tem quem mostra outro lado da figura com isso. */
+  turn?: number;
   /** Quanto o cume fica aceso em repouso. Só o relevo tem cume. */
   crest?: number;
   /** Raio da formação no mundo. Só tem quem se encaixa em uma moldura da página. */
@@ -70,6 +73,9 @@ const WARM: Vec3 = [0.23, 0.9, 0.5];
 const COOL: Vec3 = [0.1, 0.84, 0.7];
 const TEAL: Vec3 = [0.16, 0.82, 0.76];
 
+/** O lado da célula do relevo na tela em pé. */
+const { cell: CELL } = fields.phone;
+
 /** Quanto a câmera do LançaQi gira para ver os portões de frente e de lado ao mesmo tempo. */
 const ALONG = (25 * Math.PI) / 180;
 /** Com a peça na tela, os portões se afastam: cada um precisa caber sobre a coluna da camada dele. */
@@ -91,7 +97,7 @@ export const scenes = {
             target: [mix(3, 0, t), mix(13.5, 4, t), 0],
             fov: 40,
             fog: [96, 172],
-            shift: [0, 0, 0, 1],
+            shift: [0, 0, 0, CELL],
             glow: [0.62, 0.52, 0.42, 0.045],
             key: 1.15,
           }
@@ -195,12 +201,15 @@ export const scenes = {
     kind: "cloud",
     tint: TEAL,
     sway: 0.7,
+    turn: 14,
     reach: 66,
-    shot: ({ at: t, open: shown }, tall) => {
-      // Na capa a nuvem fica ao fundo dos selos; com o diagrama aberto a câmera sobe e olha as duas zonas de frente.
+    tallReach: 69,
+    shot: ({ at: t, open: shown, read }, tall) => {
+      // Na capa a nuvem fica ao fundo dos selos; com o diagrama aberto a câmera sobe e olha as duas zonas de frente. Em pé
+      // ela ainda passa de um lado ao outro com a rolagem: é o que faz as torres saírem umas de trás das outras.
       const open = smooth(shown);
       return {
-        eye: tall ? [mix(-34, -16, open), mix(74, 84, open), mix(116, 112, open)] : [mix(mix(-64, -36, t), -34, open), mix(mix(58, 66, t), 74, open), mix(mix(104, 98, t), 112, open)],
+        eye: tall ? around(mix(-16, mix(-24, 12, read), open), mix(121, 113, open), mix(74, 84, open)) : [mix(mix(-64, -36, t), -34, open), mix(mix(58, 66, t), 74, open), mix(mix(104, 98, t), 112, open)],
         target: tall ? [0, -4, 4] : [mix(mix(-8, 0, t), 0, open), -4, 6],
         fov: tall ? 52 : 40,
         fog: [mix(128, 170, open), mix(232, 280, open)],
@@ -214,10 +223,12 @@ export const scenes = {
     kind: "graph",
     tint: EMERALD,
     sway: 0.9,
+    turn: 34,
     reach: 60,
     tallReach: 38,
-    shot: ({ at: t }, tall) => ({
-      eye: [0, mix(10, -6, t), tall ? 128 : 116],
+    // Em pé quem gira o grafo é a rolagem: ele entra de um lado, fica de frente no meio da tela e sai do outro.
+    shot: ({ at: t, read }, tall) => ({
+      eye: around(tall ? mix(-44, 44, read) : 0, tall ? 128 : 116, mix(10, -6, t)),
       target: [0, 0, 0],
       fov: tall ? 50 : 42,
       fog: [116, 212],
@@ -261,6 +272,7 @@ export const scenes = {
     kind: "terrain",
     tint: EMERALD,
     sway: 0.28,
+    turn: 14,
     // Aqui os cartões ficam por cima do cume: ele quase se apaga.
     crest: 0.4,
     shot: ({ at: t }, tall) =>
@@ -270,7 +282,7 @@ export const scenes = {
             target: [2, mix(6, 22, t), 0],
             fov: 42,
             fog: [100, 180],
-            shift: [0, 0, 0, 1],
+            shift: [0, 0, 0, CELL],
             glow: [0.5, 0.4, 0.5, 0.035],
             key: 0.95,
           }

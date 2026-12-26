@@ -101,6 +101,49 @@ test("malha: em aparelho lento, com poucos quadros por segundo, ela também não
   assert.equal(surface.calm, true);
 });
 
+/** A malha do celular, com a onda da rolagem: `run` diz onde a frente está em cada instante. */
+function roll(seconds: number, run: (at: number) => number, way = 1, surface = new Surface(56, 69, 4)) {
+  const seen: { share: number; row: number; peak: number }[] = [];
+  for (let at = 0; at < seconds; at += FRAME) {
+    surface.sweep(run(at / seconds), way, 1);
+    surface.advance(FRAME);
+    const share = lit(surface) / surface.data.length;
+    const row = surface.data.reduce((sum, level, cell) => sum + level * Math.floor(cell / surface.columns), 0) / Math.max(surface.data.reduce((sum, level) => sum + level, 0), 1e-6);
+    seen.push({ share, row, peak: peak(surface) });
+  }
+  return { surface, seen };
+}
+
+test("onda da rolagem: acende uma faixa, e não a malha inteira, e anda de quem olha para o horizonte", () => {
+  const { seen } = roll(1, (t) => t);
+  assert.ok(Math.max(...seen.map(({ share }) => share)) < 0.4, `${Math.max(...seen.map(({ share }) => share))} da malha`);
+  const middle = seen.slice(15, 40);
+  assert.ok(middle.every(({ peak: top }) => top > 0.8 && top <= 1), "clara no caminho todo");
+  middle.slice(1).forEach(({ row }, index) => assert.ok(row < middle[index]!.row, "sempre para longe"));
+});
+
+test("onda da rolagem: quem volta a página traz a onda de volta", () => {
+  const { seen } = roll(1, (t) => 1 - t, -1);
+  const middle = seen.slice(15, 40);
+  middle.slice(1).forEach(({ row }, index) => assert.ok(row > middle[index]!.row, "sempre para perto"));
+});
+
+test("onda da rolagem: começa e termina fora da malha, para a volta seguinte não dar salto", () => {
+  for (const way of [1, -1]) for (const end of [0, 1]) assert.equal(peak(roll(0.2, () => end, way).surface) < 0.02, true, `sentido ${way}, ponta ${end}`);
+});
+
+test("onda da rolagem: a página parou, a onda se apaga em menos de um segundo", () => {
+  const { surface } = roll(0.5, (t) => t);
+  assert.ok(lit(surface) > 200);
+  let seconds = 0;
+  while (!surface.calm && seconds < 3) {
+    surface.sweep(0.5, 1, 0);
+    surface.advance(FRAME);
+    seconds += FRAME;
+  }
+  assert.ok(seconds < 1, `${seconds}s`);
+});
+
 const frame: Frame = { left: 0, top: 0, right: 370, bottom: 300 };
 const tag = (x: number, y: number, rank = 0, width = 90): Tag => ({ x, y, rank, width, gap: 12, height: 22 });
 const boxOf = ({ x, y, gap, width, height }: Tag, side: Side): Frame => {

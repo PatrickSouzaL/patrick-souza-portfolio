@@ -31,11 +31,11 @@ export function LancaQi({ t, item }: { t: Dictionary; item: Project }) {
           )}
         </ProjectHead>
 
-        <div className="mt-5 lg:mt-0">
+        <div className="mt-7 lg:mt-0">
           <ApprovalIsland queue={t.queue} steps={t.flow} attacks={t.attacks} text={t.ui.flow} title={text.path} locale={t.locale} />
         </div>
 
-        <div data-warm="" className="grid-12 mt-6 items-start lg:mt-16">
+        <div data-warm="" className="grid-12 mt-8 items-start lg:mt-16">
           {shot && (
             <Fold bare title={text.shot} className="col-span-12 max-lg:border-t max-lg:border-ink/11 lg:col-span-8">
               <figure data-quiet="" className="pb-4 lg:pb-0">

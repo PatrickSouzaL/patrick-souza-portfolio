@@ -34,7 +34,7 @@ float lane(float along, float across, float every, float offset) {
   return on * step(0.0, behind) * exp(-behind / 9.0);
 }
 
-/** x: quanto o cume fica aceso em repouso. */
+/** x: quanto o cume fica aceso em repouso. y: altura dos montes, que baixa quando a célula é maior. z: a mais na luz, para a onda da rolagem. */
 Pin terrain(vec4 a, vec4 b, vec4 seed) {
   vec2 cell = a.xy;
   float hill = a.z;
@@ -44,13 +44,13 @@ Pin terrain(vec4 a, vec4 b, vec4 seed) {
 
   // Duas ondas longas que se cruzam, devagar: parado, o campo só respira.
   float swell = sin(cell.x * 0.085 + uTime * 0.28 + sin(cell.y * 0.06 - uTime * 0.13) * 1.4) * sin(cell.y * 0.11 - uTime * 0.2 + cell.x * 0.03);
-  float height = 1.0 + hill * 25.0 + b.x * 0.9 + swell * (0.12 + hill * 0.6) + hand * (1.9 + b.x * 1.5);
+  float height = 1.0 + hill * 25.0 * uKnob[0].y + b.x * 0.9 + swell * (0.12 + hill * 0.6) + hand * (1.9 + b.x * 1.5) * uKnob[0].y;
   height = max(height * fade, 0.02);
 
   // Como testes no CI: cada pino acende em um tom só seu, e no cume a suíte continua verde.
   float crest = hill * fade * (0.9 + b.x * 0.36 + swell * 0.05);
   float lit = smoothstep(0.62, 0.86, crest) * 0.52 * uKnob[0].x;
-  lit = max(lit, hand * (0.26 + 0.46 * seed.z));
+  lit = max(lit, hand * (0.26 + 0.46 * seed.z + uKnob[0].z));
   lit = max(lit, max(lane(cell.x, cell.y, 18.0, 3.0), lane(cell.y, cell.x, 28.0, 8.0)) * 0.36 * fade);
 
   Pin pin;
@@ -677,12 +677,14 @@ void main() {
 export const haloFragment = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uImage;
+/** A parte da folha em que a imagem está: tamanho e o último ponto que se pode ler. */
+uniform vec4 uFit;
 uniform vec2 uStep;
 uniform float uCut;
 in vec2 vUv;
 out vec4 pixel;
 vec3 pick(vec2 at) {
-  vec4 texel = texture(uImage, at);
+  vec4 texel = texture(uImage, min(at * uFit.xy, uFit.zw));
   return texel.rgb * mix(1.0, texel.a, uCut);
 }
 void main() {
@@ -701,6 +703,8 @@ void main() {
 export const finalFragment = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uImage;
+/** A parte da folha em que a cena está: tamanho e o último ponto que se pode ler. */
+uniform vec4 uFit;
 uniform sampler2D uNear;
 uniform sampler2D uFar;
 uniform sampler2D uQuiet;
@@ -754,9 +758,13 @@ float blueprint() {
   return coarse * 0.34 + fine * 0.1 + node * 1.1 + module * 0.2;
 }
 
+vec3 pick(vec2 at) {
+  return texture(uImage, min(at * uFit.xy, uFit.zw)).rgb;
+}
+
 vec3 look(vec2 at, vec2 split) {
-  if (split.x == 0.0) return texture(uImage, at).rgb;
-  return vec3(texture(uImage, at + split).r, texture(uImage, at).g, texture(uImage, at - split).b);
+  if (split.x == 0.0) return pick(at);
+  return vec3(pick(at + split).r, pick(at).g, pick(at - split).b);
 }
 
 void main() {
@@ -774,7 +782,7 @@ void main() {
     vec2 reach = vec2(uSize.y / uSize.x, 1.0) * 0.016 * uVeil;
     for (int i = 1; i <= 16; i += 1) {
       float turn = float(i) * 2.39996;
-      scene += texture(uImage, at + vec2(cos(turn), sin(turn)) * sqrt(float(i) / 16.0) * reach).rgb;
+      scene += pick(at + vec2(cos(turn), sin(turn)) * sqrt(float(i) / 16.0) * reach);
     }
     scene /= 17.0;
   }

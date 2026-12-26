@@ -86,11 +86,11 @@ const smooth = (value: number) => {
 };
 
 /** O desenho de cada lâmina, de 0 a 1: barras de uma nota, fichas em fila e pastas de um disco. */
-const reliefs: ReadonlyArray<(u: number, v: number) => number> = [
-  (u, v) => {
-    const bar = Math.floor(u * 24);
+const reliefs: ReadonlyArray<(u: number, v: number, bars: number) => number> = [
+  (u, v, bars) => {
+    const bar = Math.floor(u * bars);
     const tall = [0.9, 0.62, 0.62, 0.4, 0.36, 0.26, 0.26, 0.24][bar % 8]!;
-    return (u * 24) % 1 < 0.72 && v > 1 - tall ? 0.35 + tall * 0.65 : 0.05;
+    return (u * bars) % 1 < 0.72 && v > 1 - tall ? 0.35 + tall * 0.65 : 0.05;
   },
   (u, v) => ((u * 11) % 1 < 0.78 && (v * 5) % 1 < 0.62 ? 0.5 : 0.04),
   (u, v) => {
@@ -117,13 +117,15 @@ function strata(count: number) {
   const columns = Math.round(Math.sqrt(each * 2.1));
   const rows = Math.ceil(each / columns);
   const pitch = 1.56 * grain;
+  // Uma barra precisa de três fileiras de pinos para se ler como barra, e uma delas é o vão até a próxima.
+  const bars = Math.min(Math.round(columns / 3), 24);
   reliefs.forEach((relief, sheet) => {
     const share = sheet === reliefs.length - 1 ? layout.left : each;
     for (let i = 0; i < share; i += 1) {
       const u = ((i % columns) + 0.5) / columns;
       const v = (Math.floor(i / columns) + 0.5) / rows;
       const rim = Math.min(smooth(Math.min(u, 1 - u) * 9), smooth(Math.min(v, 1 - v) * 7));
-      layout.add(u * 2 - 1, (u - 0.5) * columns * pitch, 1 - sheet, (v - 0.5) * rows * pitch, relief(u, v), pitch * 0.8, u, 0.25 + rim * 0.75, sheet);
+      layout.add(u * 2 - 1, (u - 0.5) * columns * pitch, 1 - sheet, (v - 0.5) * rows * pitch, relief(u, v, bars), pitch * 0.8, u, 0.25 + rim * 0.75, sheet);
     }
   });
   return layout.pack();

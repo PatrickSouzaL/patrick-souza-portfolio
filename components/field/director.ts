@@ -1,9 +1,9 @@
-import { onFrame } from "@/lib/frame";
-import { gaze } from "@/lib/gaze";
+import { onFrame, page } from "@/lib/frame";
 import { onRoute, survey } from "@/lib/route";
+import { lean } from "@/lib/sensor";
 import { countLit, onSignal, trackers } from "@/lib/system";
-import { createField, type FieldState } from "./engine";
-import type { QuietBox } from "./quiet";
+import { createField, type FieldSignals, type FieldState } from "./engine";
+import { chartPage, followPage } from "./reading";
 import { type Anchor, type SceneName, scenes, type View } from "./scenes";
 
 export interface DirectorOptions {
@@ -26,6 +26,16 @@ const LEAP_SECONDS = 1;
 const FAST = 1.6;
 /** Sem toque nem rolagem por este tempo, o celular passa a gastar metade. */
 const REST = 7000;
+/** No toque, por quanto tempo depois do último movimento o fundo ainda corre solto, e quanto esperar para medir de novo. */
+const BUSY = 260;
+const SETTLE = 240;
+/**
+ * O caminho da onda de testes no celular: quanto de rolagem dura uma volta, em telas, e em que ponto dela a onda está em
+ * um lugar certo da página. Na abertura é o alto: ela já sai do meio do relevo, logo acima do texto, que é a parte à vista,
+ * e o primeiro movimento do dedo a acende. No contato é o fim: a frente entra com a faixa de relevo que aparece embaixo dos
+ * canais, e sobe por ela até a página acabar.
+ */
+const WAVE = { opening: { lap: 0.55, at: 0.3 }, contact: { lap: 0.83, at: 0.5 } };
 const LOW_BATTERY = 0.2;
 
 /** Altura do menu, em pixels, com uma folga. */
@@ -48,6 +58,8 @@ interface Place {
   lead: { top: number; height: number } | null;
   /** A moldura da formação, quando a página reserva uma. */
   frame: Element | null;
+  /** Onde a onda do relevo começa na página, e quanto de rolagem ela leva. Só no toque, e só onde há relevo. */
+  wave: { from: number; span: number } | null;
 }
 
 interface Battery extends EventTarget {
@@ -57,7 +69,10 @@ interface Battery extends EventTarget {
 
 const CONTROLS = "a, button, input, label, select, summary, dialog, [role=tab], [data-hold]";
 
-/** Lê a página a cada quadro e conta ao fundo onde a rolagem está, o que há para ler na tela e o que foi tocado. */
+/**
+ * Lê a página a cada quadro e conta ao fundo onde a rolagem está, o que há para ler na tela e o que o mouse tocou. No toque
+ * o fundo não ouve o dedo: quem mexe nele é a rolagem, e a página fica livre para correr.
+ */
 export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOptions) {
   const engine = createField({ canvas, pins, tall, touch, onLost });
   if (!engine) return null;
@@ -69,17 +84,14 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   /* ---------- Caminho ---------- */
 
   let places: Place[] = [];
-  const quiet = new Map<Element, number>();
-  const visible = new Set<Element>();
-  const watcher = new IntersectionObserver(
-    (entries) => entries.forEach(({ target, isIntersecting }) => visible[isIntersecting ? "add" : "delete"](target)),
-    { rootMargin: "12% 0px" },
-  );
+  const reader = touch ? chartPage() : followPage();
 
   const measure = (element: Element) => {
     const { top, height } = element.getBoundingClientRect();
     return { top: top + scrollY, height };
   };
+  /** Onde estão os textos e as molduras. */
+  const chart = () => reader.survey(places.flatMap(({ frame }) => frame ?? []));
   let photo: HTMLImageElement | null = null;
 
   const release = onRoute(() => {
@@ -89,9 +101,11 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
       // Em pé, uma seção curta divide a tela com a seguinte: cada uma pode pedir a passagem no lugar dela.
       const [enter, span] = (tall && element.dataset.pass?.split(" ").map(Number)) || [];
       const lead = element.matches("[data-lead]") ? element : element.querySelector("[data-lead]");
+      const box = measure(element);
       return [
         {
-          ...measure(element),
+          ...box,
+          wave: touch && scenes[scene as SceneName].kind === "terrain" ? waveOf(box.top) : null,
           scene: scene as SceneName,
           enter: enter ?? ENTER,
           span: span ?? SPAN,
@@ -107,19 +121,15 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
       if (found.complete && found.naturalWidth) read();
       else found.addEventListener("load", read, { once: true, signal: ended.signal });
     }
-    const texts = document.querySelectorAll<HTMLElement>("[data-quiet]");
-    const present = new Set<Element>(texts);
-    for (const text of quiet.keys()) {
-      if (present.has(text)) continue;
-      watcher.unobserve(text);
-      quiet.delete(text);
-      visible.delete(text);
-    }
-    for (const text of texts) {
-      if (!quiet.has(text)) watcher.observe(text);
-      quiet.set(text, Number(text.dataset.quiet) || 0.94);
-    }
+    chart();
   });
+
+  function waveOf(top: number) {
+    const first = top < innerHeight / 2;
+    const { lap, at } = first ? WAVE.opening : WAVE.contact;
+    const span = innerHeight * lap;
+    return { from: (first ? top : document.documentElement.scrollHeight - innerHeight) - span * at, span };
+  }
 
   /** Posição na sequência de cenas: 2,4 é 40% da passagem da terceira para a quarta. */
   function locate(y: number, view: number) {
@@ -139,7 +149,7 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   }
 
   function anchorOf(frame: Element | null, view: number): Anchor | null {
-    const box = frame?.getBoundingClientRect();
+    const box = frame && reader.frame(frame);
     if (!box?.width) return null;
     // Uma moldura solta sobe com a página: ao passar pelo menu ela larga a formação, que cresce de volta para trás da leitura.
     const hold = frame?.getAttribute("data-anchor") === "solta" ? clamp((box.bottom + box.height * 0.8 - MENU) / (box.height * 1.8)) : undefined;
@@ -154,6 +164,10 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   let lastY = scrollY;
   let rush = 0;
   let touchedAt = performance.now();
+  /** O último acontecimento da página, fora a rolagem: uma zona que cai, uma nota nova. */
+  let stirredAt = 0;
+  /** No toque, algo pode ter mudado de lugar sem a página mudar de tamanho: mede de novo quando ela parar. */
+  let stale = false;
   let live = false;
   let countedAt = 0;
   let low = false;
@@ -161,10 +175,15 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   const stop = onFrame((now) => {
     const seconds = Math.min((now - (last || now)) / 1000, 0.05);
     last = now;
-    const view = innerHeight;
-    const y = scrollY;
+    const { y, view } = page;
     const speed = seconds > 0 ? (y - lastY) / view / seconds : 0;
-    if (y !== lastY) touchedAt = now;
+    if (y !== lastY) {
+      touchedAt = now;
+      stale = true;
+    } else if (touch && stale && now - touchedAt > SETTLE) {
+      stale = false;
+      chart();
+    }
     lastY = y;
     rush = follow(rush, Math.min(Math.max(speed / 4, -1), 1), seconds, 7);
 
@@ -181,23 +200,26 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
       else place = follow(place, Math.round(place), seconds, 9);
     } else place = follow(place, goal, seconds, 11);
 
-    const boxes: QuietBox[] = [];
-    for (const text of visible) {
-      const { left, top, right, bottom } = text.getBoundingClientRect();
-      boxes.push({ left, top, right, bottom, strength: quiet.get(text)! });
-    }
-
     engine.save(low || (touch && now - touchedAt > REST));
     const shot = pair();
-    // No toque a câmera segue o mesmo olhar que move os planos da página: o dedo, o aparelho ou o vaivém.
-    if (touch) engine.look(gaze.x, -gaze.y);
-    const drawn = engine.frame(now, { ...shot, rush, quiet: boxes, scroll: y });
-    for (const tracker of trackers) {
-      const { from, to, mix: turn, views } = shot;
-      const share = to === tracker.scene ? turn * views[1].open : from === tracker.scene ? (1 - turn) * views[0].open : 0;
-      tracker.paint(share > 0 ? engine.project(tracker.scene, tracker.points) : NOWHERE, live ? share : 0);
+    if (touch) {
+      const relief = places[Math.round(place)]?.wave;
+      // Cada volta começa e acaba com a onda fora do relevo: recomeçar não dá salto.
+      if (relief) engine.sweep((((y - relief.from) / relief.span) % 1 + 1) % 1, speed);
+      else engine.sweep(0, 0);
+      engine.lean(lean.x, lean.y);
     }
-    if (drawn && !live) {
+    const busy = leap !== null || now - Math.max(touchedAt, stirredAt) < BUSY || lean.x !== 0 || lean.y !== 0;
+    const result = engine.frame(now, { ...shot, rush, quiet: reader.boxes(), scroll: y, busy });
+    // Os rótulos andam com a cena: sem quadro novo, não há lugar novo para eles.
+    if (result !== "skip") {
+      for (const tracker of trackers) {
+        const { from, to, mix: turn, views } = shot;
+        const share = to === tracker.scene ? turn * views[1].open : from === tracker.scene ? (1 - turn) * views[0].open : 0;
+        tracker.paint(share > 0 ? engine.project(tracker.scene, tracker.points) : NOWHERE, live ? share : 0);
+      }
+    }
+    if (result === "drawn" && !live) {
       live = true;
       onLive();
       warm();
@@ -231,17 +253,9 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
   /* ---------- Gestos ---------- */
 
   const onControl = (target: EventTarget | null) => target instanceof Element && target.closest(CONTROLS) !== null;
-  if (touch) {
-    const move = (event: TouchEvent) => {
-      const finger = event.touches[0];
-      if (!finger) return;
-      touchedAt = performance.now();
-      engine.pointer(finger.clientX, finger.clientY, event.type === "touchstart" && !onControl(event.target));
-    };
-    addEventListener("touchstart", move, listen);
-    addEventListener("touchmove", move, listen);
-    for (const type of ["touchend", "touchcancel"] as const) addEventListener(type, () => engine.leave(), listen);
-  } else {
+  // Um toque pode trocar o texto de lugar sem mudar a altura da página: a máscara de leitura confere depois.
+  if (touch) addEventListener("click", () => ((touchedAt = performance.now()), (stale = true)), listen);
+  else {
     addEventListener("pointermove", (event) => engine.pointer(event.clientX, event.clientY, false), listen);
     addEventListener("pointerdown", (event) => engine.pointer(event.clientX, event.clientY, !onControl(event.target)), listen);
     document.documentElement.addEventListener("pointerleave", () => engine.leave(), listen);
@@ -256,7 +270,11 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
     battery.addEventListener("chargingchange", check, listen);
   });
 
-  const deaf = onSignal((name, value) => engine.signal(name, value));
+  const deaf = onSignal((name, value) => {
+    // A rede do grafo fala a cada quadro, e isso não é um acontecimento.
+    if (name !== ("nodes" satisfies keyof FieldSignals)) stirredAt = performance.now();
+    engine.signal(name, value);
+  });
 
   return {
     survey,
@@ -266,7 +284,7 @@ export function direct({ canvas, pins, tall, touch, onLive, onLost }: DirectorOp
       stop();
       release();
       deaf();
-      watcher.disconnect();
+      reader.stop();
       engine.destroy();
     },
   };

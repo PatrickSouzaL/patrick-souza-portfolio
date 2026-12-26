@@ -1,8 +1,9 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { Pager } from "@/components/pager";
 import { Phrase } from "@/components/phrase";
 import { FrameStill } from "@/components/system/frame-still";
+import { Aim } from "@/lib/aim";
 import { fill } from "@/lib/fill";
 import { folderBlocks, percent, type Place } from "@/lib/folder-blocks";
 import { formatCount, formatGb, formatPercent } from "@/lib/format";
@@ -19,6 +20,8 @@ const SCAN_SECONDS = 12;
 /** Repouso do plano, em graus, e quanto ele acompanha o ponteiro. */
 const TILT = { x: 32, y: 0, follow: 8 };
 const FLIGHT = 0.75;
+/** O que faz parte de uma pasta aberta. Com o mouse, um clique fora disto volta ao disco inteiro. */
+const KEEP = ".city, .disk-list, .folder-detail";
 const WHOLE: Place = { left: 0, top: 0, width: 100, height: 100 };
 
 const middle = ({ left, top, width, height }: Place) => ({ x: left + width / 2, y: top + height / 2 });
@@ -27,10 +30,11 @@ const riseOf = (share: number) => 0.45 + 2.3 * Math.sqrt(share);
 const clock = (seconds: number) => `00:00:${String(Math.round(seconds)).padStart(2, "0")}`;
 
 /**
- * O disco como maquete: cada pasta é um bloco, com área proporcional ao espaço que ocupa. Apontar levanta o bloco, e
- * clicar voa para dentro dele, onde estão as subpastas. "Rodar varredura" passa uma parede de luz pelo plano: os blocos
- * brotam quando ela os encontra, e os contadores sobem com a área já lida. Os botões embaixo do mapa são o controle de
- * verdade, por teclado e leitor de tela; o mapa é a figura.
+ * O disco como maquete: cada pasta é um bloco, com área proporcional ao espaço que ocupa. Apontar levanta o bloco e põe a
+ * pasta no painel ao lado, que fica com ela até outra ser apontada: dá para levar o mouse até lá e ler. Clicar voa para
+ * dentro do bloco, onde estão as subpastas, e só Esc, ou um clique fora, volta. "Rodar varredura" passa uma parede de luz
+ * pelo plano: os blocos brotam quando ela os encontra, e os contadores sobem com a área já lida. Os botões embaixo do mapa
+ * são o controle de verdade, por teclado e leitor de tela; o mapa é a figura.
  */
 export function DiskStage({ report: { folders, disk, machine }, text, locale }: ReportProps) {
   const blocks = useMemo(() => folderBlocks(folders), [folders]);
@@ -39,9 +43,13 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
   const list = useRef<HTMLUListElement>(null);
   const sequence = useRef(new Sequence());
   const [inside, setInside] = useState(NONE);
-  const [pointed, setPointed] = useState(NONE);
+  /** A pasta do painel ao lado, e se há alguém apontando: sem ninguém, o bloco baixa, e o painel continua com ela. */
+  const [pointed, setPointed] = useState(0);
+  const [raised, setRaised] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const shown = inside !== NONE ? inside : pointed !== NONE ? pointed : 0;
+  const aim = useRef<Aim>(null);
+  const reading = () => (aim.current ??= new Aim(() => find(".folder-detail")));
+  const shown = inside === NONE ? pointed : inside;
   const folder = folders[shown]!;
   const share = (gb: number) => formatPercent(gb / disk.localGb);
 
@@ -122,8 +130,10 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
     const target = blocks[index]!.place;
     const from = middle(target);
     sequence.current.stop();
+    reading().cancel();
     setInside(index);
-    setPointed(NONE);
+    setPointed(index);
+    setRaised(false);
     signal("seek", 0.2 + (index / folders.length) * 0.8);
     tilt(0, 0, FLIGHT);
     slabs().forEach((slab, order) => {
@@ -159,15 +169,38 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
 
   function point(index: number) {
     setPointed(index);
-    if (index !== NONE) signal("seek", 0.2 + (index / folders.length) * 0.8);
+    setRaised(true);
+    signal("seek", 0.2 + (index / folders.length) * 0.8);
+  }
+
+  /** O mouse chegou a um bloco. Se ele está a caminho do painel, só de passagem por este, a pasta não troca. */
+  function choose(event: PointerEvent, index: number) {
+    if (event.pointerType !== "mouse" || inside !== NONE) return;
+    reading().move(event);
+    if (index === pointed && raised) reading().cancel();
+    else reading().choose(() => point(index));
   }
 
   function release() {
-    point(NONE);
+    reading().cancel();
     if (inside === NONE) tilt(TILT.x, TILT.y);
   }
 
-  const escape = (event: KeyboardEvent) => event.key === "Escape" && inside !== NONE && leave();
+  const close = useEffectEvent(leave);
+  useEffect(() => {
+    if (inside === NONE) return;
+    const ended = new AbortController();
+    const outside = ({ target, button, pointerType, clientX }: globalThis.PointerEvent) => {
+      // No celular fechar a pasta mudaria a altura do que está acima de quem lê: lá se fecha pelo botão, ou no próprio bloco.
+      if (pointerType !== "mouse" || button !== 0 || clientX >= document.documentElement.clientWidth) return;
+      if (!(target instanceof Element && target.closest(KEEP))) close();
+    };
+    const escape = ({ key, target }: globalThis.KeyboardEvent) => key === "Escape" && !(target instanceof Element && target.closest("dialog")) && close();
+    document.addEventListener("pointerdown", outside, { signal: ended.signal });
+    document.addEventListener("keydown", escape, { signal: ended.signal });
+    return () => ended.abort();
+  }, [inside]);
+  useEffect(() => () => aim.current?.cancel(), []);
 
   const count = (name: string, value: string) => <span data-count={name}>{value}</span>;
   const kpis: ReadonlyArray<{ label: string; value: ReactNode; note: ReactNode }> = [
@@ -182,10 +215,21 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
   ];
 
   return (
-    <div ref={root} data-lead="" data-warm="" data-scanning={scanning} onKeyDown={escape} className="disk-stage">
+    <div
+      ref={root}
+      data-lead=""
+      data-warm=""
+      data-scanning={scanning}
+      onPointerMove={(event) => event.pointerType === "mouse" && reading().move(event)}
+      onPointerLeave={(event) => event.pointerType === "mouse" && setRaised(false)}
+      className="disk-stage"
+    >
       <div data-quiet="" className="disk-title flex flex-wrap items-baseline justify-between gap-x-4">
         <h3 className="display-3">{text.folders}</h3>
         <p className="text-note text-mute">{text.sample}</p>
+        <p aria-hidden="true" className="text-note text-mute max-lg:hidden">
+          {inside === NONE ? text.open : text.close}
+        </p>
       </div>
 
       <div role="img" aria-label={fill(text.map, { count: folders.length })} onPointerMove={follow} onPointerLeave={release} className="city">
@@ -196,9 +240,9 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
               <div
                 key={item.name}
                 onClick={() => toggle(index)}
-                onPointerEnter={() => inside === NONE && point(index)}
+                onPointerEnter={(event) => choose(event, index)}
                 data-on={index === inside}
-                data-peek={index === pointed}
+                data-peek={raised && index === pointed}
                 className="slab"
                 style={{ ...percent(block.place), "--rise": `${riseOf(item.gb / disk.localGb)}rem` } as CSSProperties}
               >
@@ -240,10 +284,10 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
               type="button"
               aria-pressed={index === inside}
               onClick={() => toggle(index)}
-              onPointerEnter={(event) => event.pointerType === "mouse" && inside === NONE && point(index)}
+              onPointerEnter={(event) => choose(event, index)}
               onPointerLeave={release}
               onFocus={(event) => event.currentTarget.matches(":focus-visible") && inside === NONE && point(index)}
-              onBlur={() => setPointed(NONE)}
+              onBlur={() => setRaised(false)}
               className="chip"
             >
               {item.name} <span className="font-mono text-code">{share(item.gb)}</span>
@@ -293,7 +337,7 @@ export function DiskStage({ report: { folders, disk, machine }, text, locale }: 
         {kpis.map((kpi) => (
           <div key={kpi.label}>
             <dt>{kpi.label}</dt>
-            <dd className="font-mono text-[1.25rem] leading-tight font-bold tracking-tight tabular-nums lg:text-[1.375rem]">{kpi.value}</dd>
+            <dd className="font-mono text-[1.125rem] leading-tight font-bold tracking-tight tabular-nums lg:text-[1.25rem]">{kpi.value}</dd>
             <dd className="text-note leading-snug text-mute">{kpi.note}</dd>
           </div>
         ))}

@@ -30,7 +30,7 @@ export function SiteNav({ links, label }: { links: readonly NavLink[]; label: st
             <Link
               href={link.href}
               onClick={close}
-              className="text-link tap w-full justify-between px-4 text-[1.0625rem] decoration-transparent max-md:min-h-12 md:w-auto md:justify-center md:px-1 md:text-control"
+              className="text-link tap w-full justify-between px-4 text-base decoration-transparent max-md:min-h-12 md:w-auto md:justify-center md:px-1 md:text-control"
             >
               {link.label}
               <Icon name="arrow" className="size-5 text-mute md:hidden" />

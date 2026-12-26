@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { folders } from "../../content/disk-report.ts";
 import { demoJobs } from "../../content/trampo-demo.ts";
-import { center, jump, openReady, phone, settled, unfold, walk } from "./apoio.ts";
+import { center, jump, openReady, phone, settled, unfold, walk, zoneButtons } from "./apoio.ts";
 
 const sizes = [["computador", { viewport: { width: 1366, height: 768 } }], ["celular", phone(390, 844)]] as const;
 
@@ -211,7 +211,7 @@ for (const [name, options] of sizes) {
       for (const [property, value] of [["outline-style", "solid"], ["outline-width", "2px"], ["outline-color", "rgb(0, 229, 153)"]] as const) {
         await expect(cta).toHaveCSS(property, value);
       }
-      const drop = page.locator(".cloud-stage").getByRole("button").first();
+      const drop = zoneButtons(page).first();
       await settled(drop);
       await drop.click();
       // Sem espera nem viagem: o registro aparece inteiro.

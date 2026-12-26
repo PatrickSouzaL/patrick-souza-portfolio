@@ -23,7 +23,7 @@ export function EvidenceList({ t, items, layout = "lista" }: { t: Dictionary; it
           <li key={item.label} className="border-t border-ink/12">
             <ExternalLink href={item.source} hint={t.ui.newTab} className={stacked ? "block h-full py-3 lg:py-4" : "row-light flex min-h-13 items-center gap-4 py-2.5"}>
               <span
-                className={`font-mono leading-none font-bold tracking-tight tabular-nums ${stacked ? "block text-[1.5rem] lg:text-[1.75rem]" : "w-[5.75rem] shrink-0 text-[1.375rem]"}`}
+                className={`font-mono leading-none font-bold tracking-tight tabular-nums ${stacked ? "block text-[1.3125rem] lg:text-[1.5rem]" : "w-[5.25rem] shrink-0 text-[1.1875rem]"}`}
               >
                 {item.value}
               </span>

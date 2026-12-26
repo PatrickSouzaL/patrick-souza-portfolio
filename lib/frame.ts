@@ -13,11 +13,19 @@ let ticker: Ticker | undefined;
 let frame = 0;
 let running = false;
 
+/**
+ * Onde a página está neste quadro, em pixels. É lida uma vez só, antes de qualquer peça escrever: ler a rolagem no meio
+ * das escritas obriga o navegador a refazer a conta da página, e no celular era isso que mais pesava.
+ */
+export const page = { y: 0, view: 0 };
+
 function run() {
   // Aba oculta: nada se move nem se desenha, mesmo que o navegador ainda chame.
   if (document.hidden) return;
   const now = performance.now();
   for (const step of lead) step(now);
+  page.y = scrollY;
+  page.view = innerHeight;
   for (const step of steps) step(now);
 }
 

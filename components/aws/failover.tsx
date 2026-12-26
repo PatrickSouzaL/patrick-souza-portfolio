@@ -4,7 +4,8 @@ import { type CSSProperties, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { FrameStill, spotOf } from "@/components/system/frame-still";
 import { Spots } from "@/components/system/spots";
-import type { Failover as FailoverData } from "@/content/dictionary";
+import { TiltSwitch } from "@/components/system/tilt-switch";
+import type { Failover as FailoverData, Ui } from "@/content/dictionary";
 import { fill } from "@/lib/fill";
 import { isStill, Sequence } from "@/lib/motion";
 import { notice, signal } from "@/lib/system";
@@ -22,7 +23,7 @@ const REROUTED = 1;
  * A arquitetura em 3D é o próprio fundo vivo: uma VPC com duas zonas de disponibilidade. Derrubar uma delas faz a zona
  * desabar na cena, e o registro conta, na ordem, o que a AWS faria. É simulação de estudo, e o texto diz isso.
  */
-export default function Failover({ data }: { data: FailoverData }) {
+export default function Failover({ data, tilt }: { data: FailoverData; tilt: Ui["system"]["tilt"] }) {
   const { zones, parts } = data;
   const sequence = useRef(new Sequence());
   const [down, setDown] = useState(NONE);
@@ -76,7 +77,10 @@ export default function Failover({ data }: { data: FailoverData }) {
   return (
     <div data-lead="" className="cloud-stage">
       <div data-quiet="" className="cloud-panel">
-        <h3 className="display-3">{data.title}</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="display-3">{data.title}</h3>
+          <TiltSwitch text={tilt} />
+        </div>
         <p className="mt-1.5 text-note text-mute">{data.note}</p>
 
         <ul className="zones">

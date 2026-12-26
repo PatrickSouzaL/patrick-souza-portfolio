@@ -109,7 +109,7 @@ export function CasePage({ t, item }: { t: Dictionary; item: Project }) {
           <ol data-quiet="" className="col-span-12 lg:col-span-8">
             {item.approach.map((paragraph, index) => (
               <li key={paragraph} data-reveal="" className="flex gap-6 border-t border-ink/12 py-6 first:border-t-0 first:pt-0">
-                <span aria-hidden="true" className="font-mono text-[1.125rem] leading-[1.5] font-bold">
+                <span aria-hidden="true" className="font-mono text-item leading-[1.5] font-bold">
                   {index + 1}
                 </span>
                 <p className="prose-line">{paragraph}</p>

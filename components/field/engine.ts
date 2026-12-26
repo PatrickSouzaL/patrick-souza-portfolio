@@ -1,10 +1,12 @@
 import { loadPicture } from "@/lib/gl";
 import { stackEdges } from "@/lib/stack-edges";
 import { buildFormation, cloudPlane, HUBS, type Kind, kinds, PORTRAIT, portraitGrid, STRIDE, TRAIL } from "./formations";
+import { Pacer, PACES, REST_RATE } from "./pace";
 import { type LiveRing, paintQuiet, QUIET, type QuietBox } from "./quiet";
 import { type Scene, type SceneName, type Shot, scenes, type Vec3, type View, SPREAD } from "./scenes";
 import { finalFragment, groundFragment, haloFragment, pinFragment, pinVertex, screenVertex } from "./shaders";
 import { Surface } from "./surface";
+import { fields } from "./terrain";
 
 export interface FieldOptions {
   canvas: HTMLCanvasElement;
@@ -29,7 +31,12 @@ export interface FieldState {
   quiet: readonly QuietBox[];
   /** Quanto a página já rolou, em pixels: a malha do fundo anda junto, mais devagar. */
   scroll?: number;
+  /** A página está andando, ou acabou de acontecer algo. Só o toque pergunta: parado, o fundo do celular desenha menos. */
+  busy?: boolean;
 }
+
+/** O que um quadro fez: `wait` ainda não tem com que desenhar, e `skip` deixou na tela o quadro anterior. */
+export type Drawn = "wait" | "skip" | "drawn";
 
 /** O que cada seção pode pedir ao fundo. O sistema é um só: a interação na página aparece também aqui. */
 export interface FieldSignals {
@@ -68,14 +75,18 @@ export interface FieldSignals {
 }
 
 export interface FieldEngine {
-  /** Desenha um quadro. Devolve falso enquanto a placa de vídeo ainda prepara a cena. */
-  frame: (now: number, state: FieldState) => boolean;
+  frame: (now: number, state: FieldState) => Drawn;
   resize: () => void;
-  /** O ponteiro na tela, em pixels. `press` é um clique ou um toque. */
+  /** O mouse na tela, em pixels. `press` é um clique. O dedo não chega aqui: no celular quem mexe na malha é a rolagem. */
   pointer: (x: number, y: number, press: boolean) => void;
   leave: () => void;
-  /** Para onde a câmera se inclina, de -1 a 1. No toque é o dedo, o aparelho ou um vaivém lento; no mouse, o próprio ponteiro. */
-  look: (x: number, y: number) => void;
+  /**
+   * A rolagem do celular leva uma onda de testes pelo relevo: `run` é até onde ela já foi, de 0 a 1, e `speed` quantas
+   * telas por segundo a página anda. O sinal da velocidade é o sentido.
+   */
+  sweep: (run: number, speed: number) => void;
+  /** Quanto o aparelho está inclinado, de -1 a 1. Só mexe nas cenas que têm `turn`. */
+  lean: (x: number, y: number) => void;
   signal: <Name extends keyof FieldSignals>(name: Name, value: FieldSignals[Name]) => void;
   /**
    * Onde pontos de uma formação aparecem na tela: `x`, `y` e quantos pixels mede ali uma unidade da formação, em fila. O
@@ -88,7 +99,7 @@ export interface FieldEngine {
   lit: () => number;
   /** Adianta uma parte do que o caminho da página vai pedir: uma formação ou um programa. Devolve se ainda falta. */
   prepare: (route: readonly SceneName[]) => boolean;
-  /** Bateria no fim: metade dos quadros e um degrau a menos de resolução. */
+  /** Bateria no fim ou celular parado: metade dos quadros. */
   save: (on: boolean) => void;
   /** Como a cena está indo: tempo da placa de vídeo por quadro, em ms, e o degrau de qualidade em uso. */
   stats: () => { gpu: number; step: number; half: boolean; refresh: number };
@@ -114,13 +125,19 @@ const LADDER: readonly Quality[] = [
 const START_PIXELS = 2_300_000;
 /** Quanto do quadro a placa de vídeo pode usar no fundo; o resto é da página. */
 const BUDGET = 0.5;
+/** Amostras por ponto nas bordas suavizadas do celular. */
+const PLATES = 4;
 /** Pinos por linha de textura. */
 const ROW = 128;
 const MAX_HEIGHT = 36;
-/** Até onde a mão alcança no relevo, em células. No celular elas são maiores na tela, e bastam menos. */
-const REACH = { wide: 10, tall: 5.5 };
+/** Até onde a mão alcança no relevo, em células. Na tela em pé elas são maiores, e bastam menos. */
+const REACH = { wide: 10, tall: 4 };
 /** Velocidade do ponteiro em que a reação chega ao teto, em alturas de tela por segundo. */
 const FULL_SPEED = 1.6;
+/** O mesmo para a rolagem do celular, que leva a onda. */
+const FULL_SCROLL = 0.8;
+/** Pontos na tela com que o celular começa na resolução inteira dele. O tablet, que tem o dobro, já começa um degrau abaixo. */
+const TOUCH_PIXELS = 1_300_000;
 /** Luz a partir da qual um pino conta como aceso. */
 const LIT = 0.12;
 /** Lado de uma célula da malha que a lanterna revela, em pixels da página. */
@@ -307,6 +324,9 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA32F, ROW * 2, lines, kinds.length);
   filter(gl.TEXTURE_2D_ARRAY, gl.NEAREST);
 
+  /** Na tela em pé a célula é maior, e o monte baixa na mesma medida: a encosta é a mesma, com menos pinos. */
+  const rise = tall ? 1 / fields.phone.cell : 1;
+
   const built = new Set<Kind>();
   /** Claridade da foto em cada pino do retrato. */
   let light: Float32Array | null = null;
@@ -359,7 +379,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       const [x, z, hill, fade] = [data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!];
       const at = (z + half.z) * columns + x + half.x;
       presence[at] = fade;
-      heights[at] = (1 + hill * 25) * fade;
+      heights[at] = (1 + hill * 25 * rise) * fade;
       if (fade > 0.2) present += 1;
       if (hill * fade > summit.hill) Object.assign(summit, { x, z, hill: hill * fade });
     }
@@ -404,6 +424,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
 
   let step = 0;
   let quality = LADDER[0]!;
+  /** No toque a qualidade muda sem refazer textura nenhuma: a cena ocupa uma parte da folha, e a última passada a estica. */
+  let pacer = new Pacer();
   let [cssWidth, cssHeight] = [1, 1];
   let aspect = 1;
 
@@ -420,7 +442,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     canvas.width = width;
     canvas.height = height;
     const main = plate(width, height);
-    const samples = Math.min(quality.samples, gl.getParameter(gl.MAX_SAMPLES) as number);
+    const samples = Math.min(touch ? PLATES : quality.samples, gl.getParameter(gl.MAX_SAMPLES) as number);
     let soft = null;
     let depth: WebGLRenderbuffer | null = null;
     if (samples > 0) {
@@ -434,7 +456,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
         return buffer;
       });
       soft = { frame, buffers };
-    } else {
+    }
+    if (samples === 0 || touch) {
       depth = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
@@ -465,6 +488,10 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   let reveal = 0;
   let peep: FieldSignals["lens"] = { x: 0.5, y: 0.5, power: 0 };
   let orbit: FieldSignals["orbit"] = { yaw: 0, pitch: 0 };
+  /** A onda que a rolagem do celular leva pelo relevo: até onde ela foi, o sentido e a força, que some logo que a página para. */
+  const wave = { run: 0, way: 1, power: new Follow(0, 40, 7) };
+  /** O aparelho na mão. Ele é seguido com inércia, para o tremor não chegar à cena. */
+  const tilt = { x: new Follow(0, 7), y: new Follow(0, 7) };
   let quietKey = "";
   /** O tranco de um acontecimento, como uma zona caindo: a imagem ondula e as cores se separam por um instante. */
   let jolt = 0;
@@ -493,7 +520,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   const hand = { x: 0, z: 0 };
   /** A força da mão: cresce com a velocidade do ponteiro, até o teto, e some logo que ele para. */
   const effort = new Follow(0, 12, 9);
-  /** A lanterna do ponteiro. No toque ela demora a apagar, para dar tempo de ver o que revelou. */
+  /** A lanterna do ponteiro. */
   const torch = { on: new Follow(0, 6), x: 0.5, y: 0.5 };
 
   /* ---------- Ritmo ---------- */
@@ -503,6 +530,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   let half = false;
   let thrift = false;
   let odd = false;
+  /** No toque: quanto tempo se passou desde o último desenho, em segundos. */
+  let owed = 0;
   let probe: { query: WebGLQuery; pending: boolean } | null = null;
   let sampled = 0;
   let strained = 0;
@@ -530,8 +559,17 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     setStage();
   }
 
+  /** A malha ainda se mexe: a onda está passando, ou se apagando. */
+  const surfaceCalm = () => !ground || ground.surface.calm;
+
+  /** Quantos quadros por segundo o fundo do celular merece agora. Atrás de uma janela já assentada, nenhum. */
+  function rateNow(busy: boolean) {
+    if (veil.target === 1 && veil.value > 0.985) return 0;
+    return Math.min(pacer.pace.rate, busy ? 60 : thrift ? REST_RATE.saving : REST_RATE.idle);
+  }
+
   function measure(draw: () => void) {
-    if (!timer) return draw();
+    if (!timer || touch) return draw();
     if (probe?.pending) {
       if (gl.getQueryParameter(probe.query, gl.QUERY_RESULT_AVAILABLE)) {
         if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) {
@@ -555,6 +593,23 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
 
   const matrix = new Float32Array(16);
   let lens = { from: [0, 0, 0] as Vec3, front: [0, 0, -1] as Vec3, side: [1, 0, 0] as Vec3, up: [0, 1, 0] as Vec3, zoom: 1 };
+
+  /** Gira um ponto em volta de um eixo que passa por outro. */
+  const spun = (point: Vec3, pivot: Vec3, axis: Vec3, angle: number): Vec3 => {
+    const away = sub(point, pivot);
+    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+    const [turned, along] = [cross(axis, away), dot(axis, away) * (1 - cos)];
+    return away.map((value, i) => pivot[i]! + value * cos + turned[i]! * sin + axis[i]! * along) as unknown as Vec3;
+  };
+
+  /** O aparelho inclinado leva a câmera em volta da formação: vê-se a mesma figura de outro lado, sem ela sair do lugar. */
+  function lean(shot: Shot, pivot: Vec3, turn: number): Shot {
+    const [yaw, pitch] = [tilt.x.value * turn, tilt.y.value * turn * 0.6].map((angle) => (angle * Math.PI) / 180) as [number, number];
+    if (Math.abs(yaw) + Math.abs(pitch) < 0.0005) return shot;
+    const side = unit(cross(sub(shot.target, shot.eye), [0, 1, 0]));
+    const move = (point: Vec3) => spun(spun(point, pivot, side, pitch), pivot, [0, 1, 0], yaw);
+    return { ...shot, eye: move(shot.eye), target: move(shot.target) };
+  }
 
   function aim(shot: Shot, sway: number, rush: number) {
     const front0 = unit(sub(shot.target, shot.eye));
@@ -589,7 +644,9 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   /** Segue o raio do ponteiro até a primeira encosta. Apontar para o céu não toca em nada. */
   function touchGround() {
     if (!ground) return null;
-    const { from, front, side, up, zoom } = lens;
+    const { front, side, up, zoom } = lens;
+    // A malha é contada em células, e na tela em pé cada uma é maior.
+    const from = lens.from.map((value) => value / (placed.terrain?.[3] ?? 1)) as unknown as Vec3;
     const x = (pointer.x * aspect) / zoom;
     const y = pointer.y / zoom;
     const ray: Vec3 = [front[0] + side[0] * x + up[0] * y, front[1] + side[1] * x + up[1] * y, front[2] + side[2] * x + up[2] * y];
@@ -615,8 +672,9 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   function feel(seconds: number, terrain: number) {
     if (!ground) return;
     const { surface, texture } = ground;
+    if (touch) surface.sweep(wave.run, wave.way, wave.power.value * terrain);
     const power = effort.value * terrain;
-    // Em aparelho lento o dedo encosta e sai entre dois quadros: o toque ainda vale no quadro seguinte.
+    // Em aparelho lento o clique começa e acaba entre dois quadros: ele ainda vale no quadro seguinte.
     const spot = terrain > 0.02 && (pointer.press || power > 0.01) ? touchGround() : null;
     if (spot) {
       // Da encosta de um morro para a de trás é um salto, e não um movimento: a mão reaparece lá.
@@ -636,7 +694,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
 
   function advance(seconds: number, rush: number) {
     // Rolar rápido acelera tudo o que corre no fundo.
-    const slow = Math.min(seconds, 0.05);
+    const slow = Math.min(seconds, touch ? 0.1 : 0.05);
     const flow = slow * (1 + Math.abs(rush) * 3.2);
     turning.spin -= flow * (0.1 + scanning * 0.5);
     turning.beam += flow * (0.7 + scanning * 4.2);
@@ -652,12 +710,11 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     refused.power = Math.max(refused.power - slow * 0.9, 0);
     jolt = Math.max(jolt - slow * 1.5, 0);
     passed.forEach((value, gate) => (passed[gate] = Math.max(value - slow * 1.1, 0)));
-    spread.target = pointer.on && !touch ? 1 : 0.62;
+    spread.target = pointer.on || Math.abs(tilt.x.value) + Math.abs(tilt.y.value) > 0.02 ? 1 : 0.62;
     torch.on.target = pointer.on ? 1 : 0;
     torch.x = lerp(torch.x, (pointer.x + 1) / 2, 1 - Math.exp(-slow * 14));
     torch.y = lerp(torch.y, (pointer.y + 1) / 2, 1 - Math.exp(-slow * 14));
-    [score, seek, pointed, down, heat, beam, veil, spread, ...focus].forEach((value) => value.step(slow));
-    torch.on.step(slow * (touch && !pointer.on ? 0.25 : 1));
+    [score, seek, pointed, down, heat, beam, veil, spread, wave.power, tilt.x, tilt.y, torch.on, ...focus].forEach((value) => value.step(slow));
   }
 
   /** O quanto a imagem ondula e separa as cores agora: de leve no meio de uma passagem que anda, e com força no tranco de um acontecimento. */
@@ -673,8 +730,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     return { wave: peak * (0.12 + stir.value * 0.38) + shock * 0.5, split: peak * stir.value * 0.3 + shock * 0.9 + rush * rush * 0.08 };
   }
 
-  /** O grafo de frente: um vaivém lento, mais o que a pessoa girou. */
-  const facing = () => ({ yaw: Math.sin(turning.graph) * 0.55 + orbit.yaw, pitch: orbit.pitch });
+  /** O grafo de frente: um vaivém lento, mais o que a pessoa girou. No toque quem gira é a rolagem, e o vaivém é só um sopro. */
+  const facing = () => ({ yaw: Math.sin(turning.graph) * (touch ? 0.16 : 0.55) + orbit.yaw, pitch: orbit.pitch });
   /** Quanto os planos da nuvem estão separados. */
   const planes = (state: { from: SceneName; views: FieldState["views"] }) => ease((state.from === "aws" ? state.views[0] : state.views[1]).open) * spread.value;
   /** Quanto o anel da nota está em uma moldura solta, como mostrador ao lado do texto. */
@@ -685,7 +742,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     const set = (kind: Kind, x: number, y = 0, z = 0, w = 0) => gl.uniform4f(at(`uKnob[${kinds.indexOf(kind)}]`), x, y, z, w);
     const view = (name: SceneName) => (state.from === name ? state.views[0] : state.views[1]);
     const [one, two]: readonly [Scene, Scene] = [scenes[state.from], scenes[state.to]];
-    set("terrain", lerp(one.crest ?? two.crest ?? 0, two.crest ?? one.crest ?? 0, ease(state.mix)));
+    set("terrain", lerp(one.crest ?? two.crest ?? 0, two.crest ?? one.crest ?? 0, ease(state.mix)), rise, touch ? 0.34 : 0);
     set("strata", focus[0].value, focus[1].value, focus[2].value, turning.sheet);
     set("dial", score.value, turning.facts, flash.score, ease(view("trampo").open));
     gl.uniform1f(at("uGauge"), gaugeOf(view("trampo")));
@@ -736,22 +793,34 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     placed[one.kind] = a.shift;
     placed[two.kind] = b.shift;
     const tint = blend(one.tint, two.tint, pass);
-    aim(shot, lerp(one.sway, two.sway, pass), state.rush);
+    const [ax, ay, az] = a.shift;
+    const [bx, by, bz] = b.shift;
+    aim(lean(shot, blend<Vec3>([ax, ay, az], [bx, by, bz], pass), lerp(one.turn ?? 0, two.turn ?? 0, pass)), lerp(one.sway, two.sway, pass), state.rush);
     const terrain = (one.kind === "terrain" ? 1 - pass : 0) + (two.kind === "terrain" ? pass : 0);
     feel(seconds, terrain);
 
-    const { plate: main, soft } = stage;
-    const light = (at: (name: string) => WebGLUniformLocation | null) => {
-      gl.uniform2f(at("uSize"), main.width, main.height);
+    const { plate: main } = stage;
+    const { share, halo, soft: smooth } = touch ? pacer.pace : { share: 1, halo: quality.halo, soft: true };
+    const soft = smooth ? stage.soft : null;
+    // A parte da folha em que a cena é desenhada: no computador, a folha inteira.
+    const [width, height] = [Math.round(main.width * share), Math.round(main.height * share)];
+    const light = (at: (name: string) => WebGLUniformLocation | null, wide = width, high = height) => {
+      gl.uniform2f(at("uSize"), wide, high);
       gl.uniform3f(at("uTint"), ...tint);
       gl.uniform4f(at("uGlow"), ...shot.glow);
     };
+    /** Onde a cena está na folha, e até onde ela pode ser lida sem pegar o que sobrou de um quadro maior. */
+    const fit = (at: (name: string) => WebGLUniformLocation | null, whole: boolean) => {
+      const [x, y] = whole ? [1, 1] : [width / main.width, height / main.height];
+      gl.uniform4f(at("uFit"), x, y, x - 0.5 / main.width, y - 0.5 / main.height);
+    };
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, soft ? soft.frame : main.frame);
-    gl.viewport(0, 0, main.width, main.height);
+    gl.viewport(0, 0, width, height);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    // A placa de celular desenha em quadros pequenos: limpar tudo a dispensa de buscar o quadro anterior na memória.
+    gl.clear(gl.DEPTH_BUFFER_BIT | (touch ? gl.COLOR_BUFFER_BIT : 0));
 
     gl.useProgram(pin.program);
     gl.bindVertexArray(solid);
@@ -791,18 +860,20 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     if (soft) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft.frame);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.frame);
-      gl.blitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     } else {
       gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
     }
 
-    if (quality.halo) {
+    if (halo) {
       gl.useProgram(programs.halo.program);
       gl.uniform1i(programs.halo.at("uImage"), UNIT.image);
       const smear = (from: Plate, to: Plate, x: number, y: number, cut: number) => {
         bind("image", gl.TEXTURE_2D, from.texture);
         gl.bindFramebuffer(gl.FRAMEBUFFER, to.frame);
+        if (touch) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+        fit(programs.halo.at, from !== main);
         gl.viewport(0, 0, to.width, to.height);
         gl.uniform2f(programs.halo.at("uStep"), x / to.width, y / to.height);
         gl.uniform1f(programs.halo.at("uCut"), cut);
@@ -823,7 +894,8 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, main.width, main.height);
     gl.useProgram(final.program);
-    light(final.at);
+    light(final.at, main.width, main.height);
+    fit(final.at, false);
     bind("image", gl.TEXTURE_2D, main.texture);
     bind("near", gl.TEXTURE_2D, stage.near[1].texture);
     bind("far", gl.TEXTURE_2D, stage.far[1].texture);
@@ -831,7 +903,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     gl.uniform1i(final.at("uNear"), UNIT.near);
     gl.uniform1i(final.at("uFar"), UNIT.far);
     gl.uniform1i(final.at("uQuiet"), UNIT.quiet);
-    gl.uniform1f(final.at("uHalo"), quality.halo ? 1 : 0);
+    gl.uniform1f(final.at("uHalo"), halo ? 1 : 0);
     gl.uniform1f(final.at("uShown"), shown);
     gl.uniform1f(final.at("uTime"), time);
     // A frente da onda anda com a passagem, da esquerda para a direita, como os pinos.
@@ -893,13 +965,21 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
   return {
     frame(now, state) {
       const gap = last ? now - last : 16;
-      if (gl.isContextLost() || !Object.values(programs).every(({ ready }) => ready())) return false;
+      if (gl.isContextLost() || !Object.values(programs).every(({ ready }) => ready())) return "wait";
       const turn = choose(scenes[state.from].kind, scenes[state.to].kind, state.mix);
-      if (!turn) return false;
+      if (!turn) return "wait";
+      if (touch) {
+        if (last) pacer.tell(gap, state.busy === true);
+        owed += gap / 1000;
+        const rate = rateNow(state.busy === true || !surfaceCalm());
+        last = now;
+        if (rate === 0 || owed * 1000 < pacer.wait(rate)) return "skip";
+      }
       odd = !odd;
-      if (last) pace(gap);
+      if (last && !touch) pace(gap);
       last = now;
-      const seconds = Math.min(gap / 1000, 0.05);
+      const seconds = touch ? Math.min(owed, 0.1) : Math.min(gap / 1000, 0.05);
+      owed = 0;
       time += seconds;
       advance(seconds, state.rush);
       shown = Math.min(shown + seconds / 0.7, 1);
@@ -912,12 +992,12 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       // A raiz deixa ver a passada lenta sem que a rápida exploda: do devagar ao teto, a reação só dobra.
       effort.target = pointer.on ? Math.min(Math.sqrt(speed / FULL_SPEED), 1) : 0;
       effort.step(seconds);
-      const skip = half || (thrift && refresh < 20);
-      if (skip && odd) return true;
+      const skip = !touch && (half || (thrift && refresh < 20));
+      if (skip && odd) return "skip";
       ensure(turn.pass.from);
       if (turn.mix > 0) ensure(turn.pass.to);
       measure(() => render(state, turn.pass, turn.mix, skip ? seconds * 2 : seconds));
-      return true;
+      return "drawn";
     },
     resize() {
       const [width, height] = [canvas.clientWidth, canvas.clientHeight];
@@ -929,6 +1009,9 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
         step = LADDER.findIndex(({ dpr }) => width * height * Math.min(dpr, wanted) ** 2 <= START_PIXELS);
         if (step < 0) step = 2;
         quality = LADDER[step]!;
+        const fits = PACES.findIndex(({ share }) => width * height * (Math.min(devicePixelRatio, quality.dpr) * share) ** 2 <= TOUCH_PIXELS);
+        // Tela de toque grande demais para qualquer degrau: começa no mais leve, e sobe se o aparelho aguentar.
+        pacer = new Pacer(fits < 0 ? PACES.length - 1 : fits);
       }
       setStage();
       quietKey = "";
@@ -940,14 +1023,19 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
       if (!pointer.on) [pointer.lastX, pointer.lastY] = [pointer.x, pointer.y];
       pointer.on = true;
       pointer.press ||= press;
-      if (!touch) [gaze.x, gaze.y] = [pointer.x, pointer.y];
+      [gaze.x, gaze.y] = [pointer.x, pointer.y];
     },
     leave() {
       pointer.on = false;
-      if (!touch) gaze.x = gaze.y = 0;
+      gaze.x = gaze.y = 0;
     },
-    look(x, y) {
-      [gaze.x, gaze.y] = [x, y];
+    sweep(run, speed) {
+      wave.run = clamp(run);
+      if (Math.abs(speed) > 0.02) wave.way = Math.sign(speed);
+      wave.power.target = Math.min(Math.sqrt(Math.abs(speed) / FULL_SCROLL), 1);
+    },
+    lean(x, y) {
+      [tilt.x.target, tilt.y.target] = [x, y];
     },
     signal(name, value) {
       if (value instanceof Float32Array) {
@@ -1012,7 +1100,7 @@ export function createField({ canvas, pins: count, tall, touch, onLost }: FieldO
     save(on) {
       thrift = on;
     },
-    stats: () => ({ gpu, step, half, refresh }),
+    stats: () => (touch ? { gpu, step: pacer.level, half: pacer.pace.rate < 60, refresh: pacer.refresh } : { gpu, step, half, refresh }),
     destroy() {
       listening.abort();
       gl.getExtension("WEBGL_lose_context")?.loseContext();

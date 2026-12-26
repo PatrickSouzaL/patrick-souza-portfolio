@@ -7,7 +7,6 @@ import type { Dictionary } from "@/content/dictionary";
 import { totalTests } from "@/content/suites";
 import { HeroMeter } from "./hero-meter";
 import { ProfileCard } from "./profile-card";
-import { SensorSwitch } from "./sensor-switch";
 
 /** As palavras chegam uma atrás da outra, em um instante. O texto continua inteiro no HTML, com os espaços no lugar. */
 function Words({ children, from }: { children: string; from: number }) {
@@ -41,7 +40,7 @@ export function Hero({ t }: { t: Dictionary }) {
                 <Words from={0}>{profile.name}</Words>
                 <span className="sr-only"> — </span>
               </span>
-              <span data-plane="10" className="hero-role mt-2 block text-soft lg:mt-3">
+              <span data-plane="10" className="hero-role mt-2.5 block text-soft lg:mt-3">
                 <Words from={name}>{profile.role}</Words>
               </span>
             </h1>
@@ -60,7 +59,7 @@ export function Hero({ t }: { t: Dictionary }) {
             </div>
           </div>
           {/* Um pouco acima da linha do título: o cume do relevo acende ao lado do cartão, e não atrás dele. */}
-          <div data-depth="0.42" className="hero-card col-span-12 pt-4 lg:col-span-5 lg:-mt-4 lg:pt-0 xl:col-span-4">
+          <div data-depth="0.42" className="hero-card col-span-12 pt-5 lg:col-span-5 lg:-mt-4 lg:pt-0 xl:col-span-4">
             <div className="lifted">
               <span aria-hidden="true" data-plane="9" className="shade" />
               <div data-plane="26" data-float="5">
@@ -73,7 +72,6 @@ export function Hero({ t }: { t: Dictionary }) {
           </div>
         </div>
         <HeroMeter text={ui.hero} total={totalTests} locale={t.locale} />
-        <SensorSwitch text={ui.hero.sensor} />
       </div>
     </section>
   );

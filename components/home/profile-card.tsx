@@ -11,14 +11,14 @@ export function ProfileCard({ t }: { t: Dictionary }) {
   const text = t.ui.card;
   const verified = t.certifications.filter((item) => item.kind === "verificada").length;
   return (
-    <aside aria-label={text.label} className="panel px-4 pt-4 pb-1.5 sm:px-6 lg:pt-5 lg:pb-3">
-      <div className="space-y-2 text-base leading-normal text-soft lg:space-y-2.5 lg:leading-relaxed">
+    <aside aria-label={text.label} className="panel px-5 pt-5 pb-2 sm:px-6 lg:pt-6 lg:pb-3">
+      <div className="space-y-2.5 text-base leading-normal text-soft lg:space-y-3 lg:leading-relaxed">
         {profile.intro.map((line) => (
           <p key={line}>{line}</p>
         ))}
       </div>
 
-      <ul className="mt-3 max-lg:grid max-lg:grid-cols-[4.25rem_1fr_auto] max-lg:gap-x-4 max-lg:border-t max-lg:border-ink/12 max-[23rem]:gap-x-3 max-[22rem]:grid-cols-1 max-[22rem]:pt-1.5 lg:mt-4">
+      <ul className="mt-4 max-lg:grid max-lg:grid-cols-[4.25rem_1fr_auto] max-lg:gap-x-4 max-lg:border-t max-lg:border-ink/12 max-[23rem]:gap-x-3 max-[22rem]:grid-cols-1 max-[22rem]:pt-1.5 lg:mt-4">
         <li className="border-ink/12 lg:border-t">
           <Link href="#aws" className={fact}>
             <Figure>{verified}×</Figure>
@@ -63,5 +63,5 @@ const fact =
   "flex max-lg:h-full max-lg:flex-col max-lg:gap-1.5 max-lg:py-3 max-[22rem]:min-h-11 max-[22rem]:flex-row max-[22rem]:items-center max-[22rem]:gap-3 max-[22rem]:py-1 lg:min-h-12 lg:items-center lg:gap-4";
 
 function Figure({ children }: { children: React.ReactNode }) {
-  return <span className="shrink-0 font-mono text-[1.375rem] leading-none font-bold tracking-tight tabular-nums max-[22rem]:w-[5rem] lg:w-[5.25rem]">{children}</span>;
+  return <span className="shrink-0 font-mono text-[1.25rem] leading-none font-bold tracking-tight tabular-nums max-[22rem]:w-[5rem] lg:w-[5.25rem]">{children}</span>;
 }

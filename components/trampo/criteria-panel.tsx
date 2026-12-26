@@ -90,7 +90,7 @@ export function CriteriaPanel(props: CriteriaProps) {
   });
   return (
     <div className="panel px-4 pt-(--pad) pb-1 sm:px-5">
-      <p className="text-[1.125rem] leading-snug font-semibold">{text.criteria}</p>
+      <p className="text-item leading-snug font-semibold">{text.criteria}</p>
       <p className="mt-0.5 text-note leading-snug text-mute">{text.criteriaNote}</p>
       <ul className="mt-1">{rows.slice(0, FIRST)}</ul>
       <Fold bare as="h4" title={text.more} className="border-t border-ink/10">

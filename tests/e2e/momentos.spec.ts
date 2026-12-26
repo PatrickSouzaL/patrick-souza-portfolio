@@ -11,7 +11,7 @@ import { formatCents, formatCount } from "../../lib/format.ts";
 import { pathBetween } from "../../lib/network.ts";
 import { rateJob, startingSettings } from "../../lib/scoring.ts";
 import { stackEdges } from "../../lib/stack-edges.ts";
-import { center, jump, openReady, phone, settled, watchErrors } from "./apoio.ts";
+import { center, jump, openReady, phone, settled, watchErrors, zoneButtons } from "./apoio.ts";
 
 /*
  * Um critério de aceite por momento-assinatura: a peça responde ao gesto, a conta fecha e o texto final é o da página.
@@ -24,7 +24,7 @@ const topOf = (page: Page, selector: string) => page.locator(selector).first().e
 /** Deixa o alvo abaixo da tela, com o código da seção já carregado, para a entrada dele acontecer na rolagem. */
 async function approach(page: Page, selector: string) {
   await jump(page, (await topOf(page, selector)) - page.viewportSize()!.height * 1.4);
-  await expect.poll(() => page.locator(selector).first().evaluate((item) => Object.keys(item).some((key) => key.startsWith("__reactProps"))), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => page.locator(selector).first().evaluate((item) => Object.keys(item).some((key) => key.startsWith("__reactProps"))), { timeout: process.env.CI ? 60_000 : 15_000 }).toBe(true);
   await page.waitForTimeout(300);
 }
 
@@ -112,7 +112,7 @@ for (const [name, options] of sizes) {
       await openReady(page, "/");
       const stage = page.locator(".cloud-stage");
       const zones = stage.locator(".zones li");
-      const buttons = stage.getByRole("button");
+      const buttons = zoneButtons(page);
       await settled(buttons.first());
       await expect(zones.nth(1)).toContainText("50%");
       await buttons.first().click();
@@ -133,6 +133,8 @@ for (const [name, options] of sizes) {
       const root = page.locator("html");
       await expect(root).toHaveAttribute("data-field", /live|still/, { timeout: 20_000 });
       const drawn = name === "computador" && (await root.getAttribute("data-field")) === "live";
+      // O grafo inteiro à vista: com ele pela metade, o nó de baixo fica atrás da barra de estado.
+      await center(page, ".graph-view");
       const goal = stack.findIndex(({ id }) => id === "cloud");
       for (const id of ["linux", "postgresql"] as const) {
         const node = stack.findIndex((item) => item.id === id);
@@ -218,6 +220,8 @@ test("trajetória: a rolagem leva a câmera pelo cabo e acende um marco de cada 
   await center(page, ".trail-stage");
   const cards = page.locator(".trail-row li");
   const total = await cards.count();
+  // O salto chega antes do código da seção, e só depois dele os marcos respondem à rolagem.
+  await expect(cards.first()).toHaveAttribute("data-lit", /true|false/, { timeout: 15_000 });
   const { top, height } = await page.locator(".trail").evaluate((item) => ({ top: item.getBoundingClientRect().top + scrollY, height: item.clientHeight - innerHeight }));
   const lit = () => page.locator('.trail-row li[data-lit="true"]').count();
   const seen: number[] = [];

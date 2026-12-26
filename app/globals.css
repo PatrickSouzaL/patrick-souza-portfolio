@@ -9,7 +9,7 @@
  * Só os tokens da direção de arte. A paleta padrão do Tailwind fica desligada, e os tamanhos pequenos dele também.
  * Abaixo do corpo há três degraus, cada um com um papel: `control` para o que se clica em fileira, `note` para a nota ao
  * lado de um texto e `label` para o rótulo (refrão, estado, dica, etiqueta). Menor que `label` não existe. `code` é a
- * família monoespaçada, e `title` o nome de um cartão.
+ * família monoespaçada. Acima do corpo, `item` é o nome de uma peça dentro de um bloco, e `title`, o de um cartão.
  */
 @theme {
   --color-*: initial;
@@ -29,12 +29,14 @@
 
   --text-xs: initial;
   --text-sm: initial;
-  --text-title: 1.3125rem;
-  --text-control: 0.9375rem;
-  --text-note: 0.875rem;
-  --text-note--line-height: 1.5;
-  --text-code: 0.875rem;
-  --text-label: 0.8125rem;
+  --text-title: 1.1875rem;
+  --text-item: 1.0625rem;
+  --text-base: 1rem;
+  --text-control: 0.90625rem;
+  --text-note: 0.84375rem;
+  --text-note--line-height: 1.55;
+  --text-code: 0.8125rem;
+  --text-label: 0.78125rem;
   --text-label--line-height: 1.45;
 
   --radius-*: initial;
@@ -65,7 +67,7 @@
   --accent: var(--color-phosphor);
   --header: 3.25rem;
   /* Respiro de cima e de baixo de cada seção. O salto por âncora desconta o de cima inteiro. */
-  --section: clamp(2rem, 6.6vw, 6.25rem);
+  --section: clamp(2.25rem, 7vw, 6.75rem);
   --grain: 256px;
   /* O tom médio do fundo já com o grão. O que se dissolve no fundo termina nele, senão aparece uma borda. */
   --ground: color-mix(in srgb, var(--color-obsidian-950), white 1.5%);
@@ -74,7 +76,7 @@
     --header: 4rem;
   }
   @media (min-width: 64rem) {
-    --text-title: 1.25rem;
+    --text-base: clamp(0.9375rem, 0.75rem + 0.2vw, 1rem);
   }
   @media (min-resolution: 1.5dppx) {
     --grain: 128px;
@@ -133,7 +135,7 @@
   }
 
   body {
-    font-size: 1.0625rem;
+    font-size: 1rem;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -142,8 +144,8 @@
     background: url("/assets/grao.png") 0 0 / var(--grain);
 
     @media (min-width: 64rem) {
-      font-size: clamp(1rem, 0.8125rem + 0.25vw, 1.125rem);
-      line-height: 1.65;
+      font-size: clamp(0.9375rem, 0.75rem + 0.25vw, 1.0625rem);
+      line-height: 1.68;
     }
   }
 
@@ -233,8 +235,8 @@
 /* Título de página. Um por tela. */
 @utility display-1 {
   font-weight: 600;
-  font-size: clamp(2.25rem, 4vw, 3.25rem);
-  line-height: 1.12;
+  font-size: clamp(2rem, 3.4vw, 2.875rem);
+  line-height: 1.14;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -242,8 +244,8 @@
 /* Título de seção. */
 @utility display-2 {
   font-weight: 600;
-  font-size: clamp(1.75rem, 2.6vw, 2.25rem);
-  line-height: 1.16;
+  font-size: clamp(1.625rem, 2.3vw, 2rem);
+  line-height: 1.18;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -251,23 +253,23 @@
 /* Subtítulo. */
 @utility display-3 {
   font-weight: 600;
-  font-size: 1.3125rem;
-  line-height: 1.3;
+  font-size: 1.25rem;
+  line-height: 1.32;
   letter-spacing: -0.01em;
 
   @media (min-width: 64rem) {
-    font-size: clamp(1.25rem, 1.5vw, 1.5rem);
+    font-size: clamp(1.1875rem, 1.38vw, 1.375rem);
   }
 }
 
 /* A frase que explica a seção, logo abaixo do título. */
 @utility lead {
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   line-height: 1.5;
 
   @media (min-width: 64rem) {
-    font-size: clamp(1.125rem, 1.3vw, 1.25rem);
-    line-height: 1.55;
+    font-size: clamp(1.0625rem, 1.2vw, 1.1875rem);
+    line-height: 1.6;
   }
 }
 
@@ -351,7 +353,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 3rem;
+  min-height: 3.25rem;
   padding-inline: 1.375rem;
   background: var(--color-phosphor);
   color: var(--color-obsidian-950);
@@ -363,6 +365,13 @@
   transition:
     transform var(--t-micro) var(--ease-out),
     translate var(--t-micro) var(--ease-out);
+
+  /* No dedo o botão é alto; no mouse, a mesma folga em volta de uma letra menor. */
+  @media (min-width: 64rem) {
+    min-height: 2.875rem;
+    padding-inline: 1.25rem;
+    font-size: 0.9375rem;
+  }
 
   &::before {
     content: "";
@@ -393,7 +402,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 3rem;
+  min-height: 3.25rem;
   padding-inline: 1.125rem;
   border: 1px solid color-mix(in srgb, var(--color-ink) 24%, transparent);
   border-radius: var(--radius-md);
@@ -401,6 +410,11 @@
   line-height: 1.3;
   cursor: pointer;
   transition: transform var(--t-micro) var(--ease-out);
+
+  @media (min-width: 64rem) {
+    min-height: 2.875rem;
+    font-size: 0.9375rem;
+  }
 
   &::before {
     content: "";
@@ -669,12 +683,12 @@
   /* No celular, uma linha de lista; no computador, onde o conteúdo já está aberto embaixo, um subtítulo. */
   .fold-title {
     font-weight: 600;
-    font-size: 1.125rem;
+    font-size: var(--text-item);
     line-height: 1.3;
     letter-spacing: -0.01em;
 
     @media (min-width: 64rem) {
-      font-size: clamp(1.25rem, 1.5vw, 1.5rem);
+      font-size: clamp(1.1875rem, 1.38vw, 1.375rem);
     }
   }
   /* A abertura anda no lugar, sem script: onde o navegador não sabe animar a altura, ela só aparece. */
@@ -923,7 +937,7 @@
   /* Em tela estreita o nome cabe em duas linhas ao lado do símbolo, e sobra lugar para menu, idioma e terminal. */
   .brand {
     width: min-content;
-    font-size: 1rem;
+    font-size: 0.9375rem;
     line-height: 1.12;
 
     @media (min-width: 64rem) {
@@ -1135,23 +1149,23 @@
   }
   .hero-name {
     font-weight: 600;
-    font-size: clamp(2.5rem, 11.4vw, 3rem);
+    font-size: clamp(2.5rem, 10.5vw, 2.75rem);
     line-height: 1.12;
     letter-spacing: -0.03em;
 
     @media (min-width: 64rem) {
-      font-size: clamp(3rem, 4.6vw, 4.5rem);
+      font-size: clamp(2.75rem, 4.1vw, 4rem);
     }
   }
   .hero-role {
     font-weight: 600;
-    font-size: clamp(1.375rem, 6vw, 1.75rem);
-    line-height: 1.2;
+    font-size: clamp(1.3125rem, 5.7vw, 1.5625rem);
+    line-height: 1.24;
     letter-spacing: -0.02em;
     text-wrap: balance;
 
     @media (min-width: 64rem) {
-      font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+      font-size: clamp(1.5625rem, 2.3vw, 2.125rem);
     }
   }
   /*
@@ -1208,14 +1222,16 @@
     display: grid;
     width: fit-content;
 
+    /* Uma frase por vez: a que entra espera a outra sair, senão as letras das duas se misturam. */
     & > * {
       grid-area: 1 / 1;
-      transition: opacity var(--t-fit) var(--ease-out);
+      transition: opacity var(--t-micro) var(--ease-out) var(--t-micro);
     }
   }
   .hero-meter[data-rest] .hero-meter-count,
   .hero-meter:not([data-rest]) .hero-meter-hint {
     opacity: 0;
+    transition-delay: 0s;
   }
   /* Celular deitado: embaixo dos botões não sobra altura, e o convite vai para o lado deles. */
   @media (width < 64rem) and (height < 34rem) {
@@ -1224,7 +1240,7 @@
     }
     .hero-meter {
       left: auto;
-      right: calc(clamp(1.25rem, 3.6vw, 3.5rem) + 3.25rem);
+      right: clamp(1.25rem, 3.6vw, 3.5rem);
       max-width: 12rem;
       margin: 0;
       padding: 0;
@@ -1234,12 +1250,6 @@
   @media (width < 40rem) and (height < 34rem) {
     .hero-meter {
       display: none;
-    }
-  }
-  /* Celular estreito: a contagem quebra em duas linhas antes de chegar ao botão do sensor. */
-  @media (width < 22rem) {
-    .hero-meter {
-      right: 3.25rem;
     }
   }
 }
@@ -1325,11 +1335,15 @@
     & .row-light {
       --lit-start: 1.5rem;
     }
-    & .row-light:focus-visible {
+    & .row-light:has(:focus-visible) {
       z-index: 3;
+
+      &::before {
+        opacity: 1;
+      }
     }
 
-    & > li + li > a::after {
+    & > li + li > .row-light::after {
       content: "";
       position: absolute;
       inset: 0 0 auto 2rem;
@@ -1339,9 +1353,40 @@
     @media (min-width: 64rem) {
       --knot: 2.5rem;
 
-      & > li + li > a::after {
+      & > li + li > .row-light::after {
         left: 2.75rem;
       }
+    }
+  }
+  /* A linha é um alvo só. No celular e sem script, o link da seção cobre ela toda; no computador, quem cobre é o botão que
+     fixa a prévia, e o link fica na seta. */
+  .row-pin,
+  .row-go {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: var(--radius-md);
+  }
+  .row-pin {
+    display: none;
+    cursor: pointer;
+  }
+  .row-go {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  @media (min-width: 64rem) and (scripting: enabled) {
+    .row-pin {
+      display: block;
+    }
+    .row-go {
+      position: relative;
+      z-index: 2;
+      inset: auto;
+      justify-content: center;
+      width: 2.75rem;
+      height: 2.75rem;
     }
   }
 
@@ -1356,21 +1401,44 @@
     /* Cresce até fechar a tela com o título da seção, sem passar de 33rem em monitor alto. */
     min-height: min(100svh - var(--header) - 7rem, 33rem);
   }
+  /* As três ficam uma em cima da outra. A que não está na vez sai de verdade: só transparente, ela recebia o mouse no lugar
+     da que se lê. */
   .proof {
     grid-area: 1 / 1;
     display: flex;
     flex-direction: column;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(calc(var(--shift) / 2));
     transition:
       opacity var(--t-reveal) var(--ease-out),
-      transform var(--t-reveal) var(--ease-out);
+      transform var(--t-reveal) var(--ease-out),
+      visibility 0s var(--t-reveal);
+    pointer-events: none;
   }
   [data-turn="0"] .proof:nth-child(1),
   [data-turn="1"] .proof:nth-child(2),
   [data-turn="2"] .proof:nth-child(3) {
     opacity: 1;
+    visibility: visible;
     transform: none;
+    transition-delay: 0s;
+    pointer-events: auto;
+  }
+  /* A legenda, embaixo da placa: o que o clique faz e, com a prévia fixada, como soltar. Fora do fluxo, não muda a altura. */
+  .preview-note {
+    position: absolute;
+    top: calc(100% + 1.25rem);
+    right: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1.25rem;
+    min-height: 2.75rem;
+    font-size: var(--text-label);
+    line-height: 1.4;
+    color: var(--color-soft);
   }
 }
 
@@ -1612,5 +1680,10 @@
 
   .contact {
     padding-bottom: clamp(3.75rem, 12vw, 11rem);
+
+    /* No celular o relevo do fim aparece embaixo dos canais, sem texto por cima, e a onda da rolagem passa por ele. */
+    @media (width < 64rem) {
+      padding-bottom: 9rem;
+    }
   }
 }

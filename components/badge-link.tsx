@@ -5,6 +5,7 @@ import { type PointerEvent, useEffect, useRef } from "react";
 import type { Picture } from "@/content/schema";
 import { gsap } from "@/lib/gsap";
 import { isStill } from "@/lib/motion";
+import { FINE } from "@/lib/use-media";
 import { ExternalLink } from "./external-link";
 
 /** Quanto o selo vira, em graus, na borda. */
@@ -14,8 +15,9 @@ const SLICES = 7;
 
 /**
  * O badge inteiro leva à verificação. A arte oficial não muda: a espessura, a película holográfica e o brilho são
- * camadas por trás e por cima, recortadas no contorno dela. Com o mouse o selo acompanha o ponteiro; no toque ele segue
- * o dedo; parado, balança devagar, e a película muda de cor com o ângulo, como em um cartão.
+ * camadas por trás e por cima, recortadas no contorno dela. Com o mouse o selo acompanha o ponteiro, e parado balança
+ * devagar, com a película mudando de cor pelo ângulo, como em um cartão. No celular ele é uma peça só, e quem o vira é a
+ * rolagem, no CSS (`selo-vira`).
  */
 export default function BadgeLink({ badge, href, label, hint }: { badge: Picture; href: string; label: string; hint: string }) {
   const link = useRef<HTMLAnchorElement>(null);
@@ -24,7 +26,7 @@ export default function BadgeLink({ badge, href, label, hint }: { badge: Picture
 
   useEffect(() => {
     const root = link.current;
-    if (!root || isStill()) return;
+    if (!root || isStill() || !matchMedia(FINE).matches) return;
     const context = gsap.context(() => {
       const at = { x: 0, y: 0 };
       const [plate, film, glare] = ["plate", "film", "glare"].map((name) => root.querySelector(`.badge-${name}`));
