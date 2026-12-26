@@ -45,6 +45,8 @@ test("script inline injetado não roda, nem atributo de evento", async ({ page }
 });
 
 test("nada é buscado fora do próprio domínio", async ({ page, baseURL }) => {
+  // São dez páginas, e cada uma só conta depois de a rede sossegar.
+  test.slow();
   const outside: string[] = [];
   page.on("request", (item) => !item.url().startsWith(baseURL!) && !/^(data|blob):/.test(item.url()) && outside.push(item.url()));
   for (const path of allPages) {

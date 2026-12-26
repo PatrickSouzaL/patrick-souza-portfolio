@@ -1,4 +1,6 @@
 import type { Locale } from "../lib/locale";
+import type { Band, CriterionId, Dimension, Phrases } from "../lib/scoring";
+import type { awsFailover } from "./certifications";
 import type { Folder, Status } from "./disk-report";
 import type { CaseStudy, Certification, IsoDate, LabSnippet, Milestone, Profile, StackItem, StackLevel, Topic } from "./schema";
 import type { SectionId } from "./sections";
@@ -38,6 +40,16 @@ export interface ApprovalQueue {
   items: ReadonlyArray<{ who: string; kind: string; cents: number; date: IsoDate }>;
 }
 
+export type Failover = Shape<typeof awsFailover>;
+
+/** Uma tentativa contra as regras: o que viaja escrito, quem barra e o que ela responde. `chip` nulo é o valor digitado. */
+export interface Attack {
+  chip: string | null;
+  label: string;
+  stop: number;
+  answer: string;
+}
+
 export interface FlowStep {
   layer: string;
   role: string;
@@ -46,19 +58,23 @@ export interface FlowStep {
 }
 
 export interface Criterion {
+  id: CriterionId;
   name: string;
   /** A linha da nota que este critério alimenta. */
-  dimension: string;
-  rule: string;
-  options: ReadonlyArray<readonly [name: string, on: boolean]>;
+  dimension: Dimension;
+  options: readonly string[];
 }
 
 export interface DemoData {
   steps: ReadonlyArray<{ title: string; text: string }>;
   parts: readonly string[];
   replay: { label: string; note: string };
+  dimensions: Record<Dimension, string>;
+  /** A régua de um critério, de "ignorar" a "eliminatório". */
+  weights: readonly string[];
   criteria: readonly Criterion[];
-  salary: { name: string; dimension: string; rule: string; masked: string; note: string };
+  salary: { name: string; masked: string; note: string };
+  report: Phrases & { labels: Record<Band, string> };
   /** Como cada resultado se escreve no idioma. A chave é fixa. */
   outcomes: Record<Outcome, string>;
   jobs: readonly [DemoJob, ...DemoJob[]];
@@ -110,9 +126,10 @@ export interface Dictionary {
   gate: PromptGate;
   queue: ApprovalQueue;
   flow: readonly FlowStep[];
+  attacks: readonly Attack[];
   forge: { rates: { moto: number; carro: number }; note: string };
   certifications: readonly Certification[];
-  aws: { intro: string; studied: string; labsNote: string; labs: readonly Topic[] };
+  aws: { intro: string; studied: string; failover: Failover; labsNote: string; labs: readonly Topic[] };
   stackIntro: string;
   stack: StackData;
   surfaces: ReadonlyArray<{ name: string; tech: readonly string[]; text: string }>;

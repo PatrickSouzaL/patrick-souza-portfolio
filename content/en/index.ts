@@ -1,5 +1,5 @@
 import type { Dictionary } from "../dictionary";
-import { cases, flow, forge, gate, queue } from "./cases.ts";
+import { attacks, cases, flow, forge, gate, queue } from "./cases.ts";
 import { aws, certifications } from "./certifications.ts";
 import { report } from "./disk-report.ts";
 import { lab } from "./lab.ts";
@@ -19,11 +19,12 @@ export const en: Dictionary = {
   profile,
   milestones,
   marks,
-  pins: { wide: "One per pin in the 3D relief.", phone: "Four per pin in the relief." },
+  pins: { wide: "One per pin in the 3D relief.", phone: "Two per pin in the relief." },
   cases,
   gate,
   queue,
   flow,
+  attacks,
   forge,
   certifications,
   aws,

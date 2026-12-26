@@ -4,7 +4,7 @@ import { Stamp } from "@/components/stamp";
 import { Ticks } from "@/components/ticks";
 import type { Dictionary } from "@/content/dictionary";
 import type { Folder } from "@/content/disk-report";
-import { folderBlocks } from "@/lib/folder-blocks";
+import { folderBlocks, percent } from "@/lib/folder-blocks";
 import { formatCents, formatGb } from "@/lib/format";
 
 function Score({ demo, ui }: Dictionary) {
@@ -18,14 +18,14 @@ function Score({ demo, ui }: Dictionary) {
           <span className="ml-2 text-mute">{ui.projects.outOf}</span>
         </p>
         <p className="flex items-center gap-1.5 pb-1 font-semibold whitespace-nowrap text-accent">
-          <Icon name="check" /> {job.verdict}
+          <Icon name="check" /> {demo.report.labels.altamente}
         </p>
       </div>
       <Ticks share={job.score / 100} className="mt-5" />
       <ul className="mt-5 flex flex-1 flex-col justify-between">
-        {job.breakdown.slice(0, 7).map(([name, outcome, points]) => (
-          <li key={name} className="flex items-center gap-3 border-t border-ink/10 py-2">
-            <Icon name={outcome === "Atende" ? "check" : "dash"} className={`size-4.5 ${outcome === "Atende" ? "text-accent" : "text-mute"}`} /> {name}
+        {job.breakdown.slice(0, 7).map(([dimension, outcome, points]) => (
+          <li key={dimension} className="flex items-center gap-3 border-t border-ink/10 py-2">
+            <Icon name={outcome === "Atende" ? "check" : "dash"} className={`size-4.5 ${outcome === "Atende" ? "text-accent" : "text-mute"}`} /> {demo.dimensions[dimension]}
             <span className="ml-auto font-mono text-code font-bold">+{points}</span>
           </li>
         ))}
@@ -59,7 +59,7 @@ function TinyMap({ folders, labels = false, className = "" }: { folders: readonl
   return (
     <span className={`relative block ${className}`}>
       {folderBlocks(folders).map((block, index) => (
-        <span key={folders[index]!.name} style={block.style} className="absolute block p-px">
+        <span key={folders[index]!.name} style={percent(block.place)} className="absolute block p-px">
           <span className={`block size-full rounded-sm ${index === 0 ? "bg-ink/34" : index < 3 ? "bg-ink/22" : "bg-ink/14"}`}>
             {labels && index < 2 && <span className="block truncate px-3 py-2 text-base font-semibold">{folders[index]!.name}</span>}
           </span>

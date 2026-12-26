@@ -48,11 +48,13 @@ test("em inglês não sobra texto de interface em português, nem para o leitor 
   const names = /Análise de disco e hardware|LançaQi|Sólides|Centro Universitário Newton Paiva|Hype Tecnologia|Português|\S+\.com\b/g;
   const leftover = /[ãõçáéíóúâêôà]|\b(de|da|das|dos|para|com|uma|você|seus?|suas?|pelo|pela|ou|vagas?|nota)\b/i;
   for (const path of pages.map(inEnglish)) {
-    await page.goto(path);
+    await openReady(page, path);
+    await expect(page.locator(".status-bar")).toHaveAttribute("data-ready", "true");
     const texts = await page.evaluate(() => {
       const found: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest("script, style")) found.push(walker.currentNode.textContent!);
+      // O título que está entrando é repartido em palavras, e o texto inteiro dele fica no `aria-label`, lido logo abaixo.
+      while (walker.nextNode()) if (!walker.currentNode.parentElement!.closest("script, style, .title-line")) found.push(walker.currentNode.textContent!);
       for (const item of document.querySelectorAll("[aria-label], [alt], [title]")) {
         for (const name of ["aria-label", "alt", "title"]) found.push(item.getAttribute(name) ?? "");
       }

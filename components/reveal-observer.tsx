@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { decode } from "@/lib/decode";
 import { whenIdle } from "@/lib/when-idle";
 
 /**
@@ -22,14 +23,19 @@ export function RevealObserver() {
       (item) => item.getBoundingClientRect().top > innerHeight,
     );
 
+    // Um salto pode parar onde não há bloco nenhum entrando. O rodapé avisa que o fim chegou, e o resto aparece.
+    const end = document.querySelector<HTMLElement>("body footer");
+
     const show = (item: HTMLElement, order: number) => {
       item.style.setProperty("--ordem", String(Math.min(order, 5)));
       item.dataset.reveal = "visivel";
       observer.unobserve(item);
+      // Número e rótulo técnico chegam embaralhados e se decifram.
+      for (const code of item.querySelectorAll<HTMLElement>("[data-decode]")) decode(code);
     };
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.filter((entry) => entry.isIntersecting).forEach((entry, order) => show(entry.target as HTMLElement, order));
+        entries.filter((entry) => entry.isIntersecting && entry.target !== end).forEach((entry, order) => show(entry.target as HTMLElement, order));
         // Rolagem rápida e salto por âncora passam por cima de blocos sem que eles cruzem a tela. O que ficou para
         // trás aparece já: ninguém deve subir a página e achar um vazio.
         for (const item of waiting) {
@@ -43,18 +49,10 @@ export function RevealObserver() {
       item.dataset.reveal = "espera";
       observer.observe(item);
     }
-
-    // Longe da tela, uma seção desliga o que se mexe com a rolagem (`data-far`): cada efeito desses ocupa uma camada
-    // em todo quadro, à vista ou não. Uma tela de folga religa tudo antes de alguém ver.
-    const reach = new IntersectionObserver(
-      (entries) => entries.forEach(({ target, isIntersecting }) => target.toggleAttribute("data-far", !isIntersecting)),
-      { rootMargin: "100% 0px" },
-    );
-    for (const section of document.querySelectorAll("main > section")) reach.observe(section);
+    if (end) observer.observe(end);
 
     return () => {
       observer.disconnect();
-      reach.disconnect();
       for (const item of waiting) item.dataset.reveal = "visivel";
     };
   }, [path]);

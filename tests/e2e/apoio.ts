@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { type DemoJob, report } from "../../content/trampo-demo.ts";
+import { rateJob, startingSettings } from "../../lib/scoring.ts";
 
 export const pages = ["/", "/cases/trampo-app", "/cases/lancaqi", "/cases/analise-de-disco", "/lab"];
 /** O endereço da mesma página em inglês. */
@@ -55,9 +57,46 @@ export async function settled(target: Locator) {
         const entered = !block || (block.dataset.reveal !== "espera" && block.getAnimations().length === 0);
         return entered && Object.keys(item).some((key) => key.startsWith("__reactProps"));
       }),
+      // Com a máquina ocupada por outros testes o código demora mais. A pressa dele não é assunto de quem espera aqui.
+      { timeout: 15_000 },
     )
     .toBe(true);
 }
+
+/** A claridade média de um pedaço da tela, de 0 a 255. */
+export async function brightness(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type: "image/png" }));
+    const paint = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    paint.drawImage(image, 0, 0);
+    const { data: pixels } = paint.getImageData(0, 0, image.width, image.height);
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += pixels[i]! + pixels[i + 1]! + pixels[i + 2]!;
+    return (sum / pixels.length) * (4 / 3);
+  }, png);
+}
+
+/** Finge que a aba saiu da frente ou voltou. */
+export const hideTab = (page: Page, hidden: boolean) =>
+  page.evaluate((value) => {
+    Object.defineProperty(document, "hidden", { value, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+
+/** Põe o alvo no meio da tela. Duas vezes: o código da seção pode chegar no caminho e mudar uma altura. */
+export async function center(page: Page, selector: string) {
+  for (let turn = 0; turn < 2; turn += 1) {
+    await page.locator(selector).first().evaluate((item) => {
+      const box = item.getBoundingClientRect();
+      scrollTo({ top: box.top + scrollY - Math.max((innerHeight - box.height) / 2, 90), behavior: "instant" });
+    });
+    await page.waitForTimeout(150);
+  }
+}
+
+/** Abre todos os acordeões, como quem lê tudo. */
+export const unfold = (page: Page) => page.locator("details").evaluateAll((items) => items.forEach((item) => ((item as HTMLDetailsElement).open = true)));
 
 export const jump = (page: Page, top: number) => page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
 
@@ -76,3 +115,18 @@ export async function walk(page: Page) {
     }
   });
 }
+
+/** Espera a tela ser desenhada tantas vezes. Com a máquina ocupada, tempo no relógio não quer dizer quadro na tela. */
+export const frames = (page: Page, count: number) =>
+  page.evaluate(
+    (total) =>
+      new Promise<void>((done) => {
+        let left = total;
+        const tick = () => ((left -= 1) > 0 ? requestAnimationFrame(tick) : done());
+        requestAnimationFrame(tick);
+      }),
+    count,
+  );
+
+/** O veredito que a extensão escreve para uma vaga, com os critérios de partida. */
+export const verdictOf = (job: Pick<DemoJob, "facts">) => report.labels[rateJob(job.facts, startingSettings).band];

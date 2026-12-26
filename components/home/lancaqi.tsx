@@ -4,7 +4,10 @@ import { Fold } from "@/components/fold";
 import { Icon, type IconName } from "@/components/icon";
 import { ApprovalIsland } from "@/components/islands";
 import { ProjectHead } from "@/components/project-head";
+import { Sheen } from "@/components/sheen";
+import { SceneStill } from "@/components/system/scene-still";
 import { TopicText } from "@/components/topic-text";
+import { Topics } from "@/components/topics";
 import { WindowBar } from "@/components/window-bar";
 import type { Dictionary, Project } from "@/content/dictionary";
 
@@ -16,49 +19,61 @@ export function LancaQi({ t, item }: { t: Dictionary; item: Project }) {
   const [problem, ...topics] = item.topics;
   const { shot } = item;
   return (
-    <section id={item.slug} className="section" aria-labelledby={`${item.slug}-titulo`}>
+    <section id={item.slug} data-stop={item.slug} data-scene="lancaqi" className="section" aria-labelledby={`${item.slug}-titulo`}>
+      <SceneStill scene="lancaqi" />
       <div className="shell">
-        <ProjectHead t={t} item={item}>
+        <ProjectHead t={t} item={item} inside={t.ui.project.about}>
           {problem && (
-            <div data-reveal="" className="col-span-12 max-lg:border-y max-lg:border-ink/11 lg:col-span-4 lg:col-start-9 lg:pt-2">
-              <Fold title={problem.title} icon="files">
-                <div className="lg:mt-4">
-                  <TopicText items={problem.items} />
-                </div>
-              </Fold>
+            <div data-reveal="" data-quiet="" className="max-w-[42rem] border-ink/14 pb-3 lg:mt-9 lg:border-t lg:pt-5">
+              <h3 className="mb-2 text-[1.1875rem] font-semibold">{problem.title}</h3>
+              <TopicText items={problem.items} />
             </div>
           )}
         </ProjectHead>
 
-        <div className="grid-12 mt-6 items-start gap-y-5 lg:mt-12">
+        <div className="mt-5 lg:mt-0">
+          <ApprovalIsland queue={t.queue} steps={t.flow} attacks={t.attacks} text={t.ui.flow} title={text.path} locale={t.locale} />
+        </div>
+
+        <div data-warm="" className="grid-12 mt-6 items-start lg:mt-16">
           {shot && (
-            <figure data-reveal="" className="col-span-12 lg:col-span-9">
-              <div className="glow">
-                <div className="panel overflow-hidden">
-                  <WindowBar address="lanca-qi.vercel.app" />
-                  <div className="shot">
-                    <Image
-                      src={shot.src}
-                      alt={shot.alt}
-                      width={shot.width}
-                      height={shot.height}
-                      quality={82}
-                      sizes="(min-width: 1440px) 960px, (min-width: 1024px) 70vw, 1200px"
-                    />
+            <Fold bare title={text.shot} className="col-span-12 max-lg:border-t max-lg:border-ink/11 lg:col-span-8">
+              <figure data-quiet="" className="pb-4 lg:pb-0">
+                <div data-rise="" className="lifted">
+                  <span data-plane="5" className="shade" />
+                  <div data-plane="13">
+                    <div data-tilt="5" data-lean="2" className="tilt">
+                      <div className="panel overflow-hidden">
+                        <WindowBar address="lanca-qi.vercel.app" />
+                        <div data-lens="lupa" className="shot">
+                          <Image
+                            src={shot.src}
+                            alt={shot.alt}
+                            width={shot.width}
+                            height={shot.height}
+                            quality={82}
+                            sizes="(min-width: 1440px) 860px, (min-width: 1024px) 62vw, 1200px"
+                          />
+                        </div>
+                      </div>
+                      <Sheen />
+                    </div>
                   </div>
                 </div>
-              </div>
-              <figcaption className="mt-3 flex items-center justify-between gap-4 text-base text-mute">
-                {shot.caption}
-                <button type="button" popoverTarget={ZOOM} className="quiet-button min-h-12 shrink-0 px-4 text-ink lg:hidden">
-                  <Icon name="zoom" /> {text.enlarge}
-                  <span className="sr-only">: {shot.alt}</span>
-                </button>
-              </figcaption>
-            </figure>
+                <figcaption className="mt-3 flex items-center justify-between gap-4 text-base text-mute">
+                  {shot.caption}
+                  <button type="button" popoverTarget={ZOOM} className="quiet-button min-h-12 shrink-0 px-4 text-ink lg:hidden">
+                    <Icon name="zoom" /> {text.enlarge}
+                    <span className="sr-only">: {shot.alt}</span>
+                  </button>
+                </figcaption>
+              </figure>
+            </Fold>
           )}
-          <div data-reveal="" className="col-span-12 lg:order-first lg:col-span-3 lg:pr-4">
-            <EvidenceList t={t} items={item.evidence} layout="coluna" />
+          <div data-quiet="" className="col-span-12 max-lg:border-t max-lg:border-ink/11 lg:col-span-4">
+            <Fold bare title={t.ui.project.evidence}>
+              <EvidenceList t={t} items={item.evidence} layout="coluna" />
+            </Fold>
           </div>
         </div>
 
@@ -77,21 +92,8 @@ export function LancaQi({ t, item }: { t: Dictionary; item: Project }) {
           </div>
         )}
 
-        <div className="blueprint mt-7 lg:mt-16">
-          <h3 data-reveal="" className="display-3 mb-4 lg:mb-7">
-            {text.path}
-          </h3>
-          <ApprovalIsland queue={t.queue} steps={t.flow} text={t.ui.flow} locale={t.locale} />
-        </div>
-
-        <div className="mt-7 lg:mt-14">
-          {topics.map((topic, index) => (
-            <div key={topic.title} data-reveal="" data-cascade="" className="border-t border-ink/11 lg:py-7">
-              <Fold title={topic.title} icon={topicIcons[index]} className="fold-row">
-                <TopicText items={topic.items} />
-              </Fold>
-            </div>
-          ))}
+        <div data-reveal="" className="lg:mt-14">
+          <Topics title={text.topics} items={topics} icons={topicIcons} />
         </div>
       </div>
     </section>

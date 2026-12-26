@@ -309,6 +309,17 @@ export const promptGate = {
 };
 
 /** Taxas de exemplo da página pública do LançaQi, em centavos por km. */
+/**
+ * O que se pode tentar contra as regras, e a camada que barra cada tentativa, contada a partir do navegador. As respostas
+ * são as do código público do LançaQi (`20261222120200_despesas_integridade.sql`): em quilometragem o valor enviado é
+ * descartado e a conta é refeita; mudança de status fora da ordem gera erro; e a RLS devolve só as linhas da empresa.
+ */
+export const attacks = [
+  { chip: null, label: "Enviar um valor inventado", stop: 1, answer: "Ignorou os {claimed} enviados e calculou {value}, por 9 km de moto na taxa da empresa." },
+  { chip: "paga", label: "Marcar como paga sem aprovação", stop: 2, answer: "Transição de status inválida: PENDENTE para PAGO." },
+  { chip: "outra empresa", label: "Ler as despesas de outra empresa", stop: 3, answer: "0 linhas. Cada consulta só enxerga as próprias." },
+] as const satisfies ReadonlyArray<{ chip: string | null; label: string; stop: number; answer: string }>;
+
 export const forgeRates = { moto: 65, carro: 120 } as const;
 
 export const forgeNote =

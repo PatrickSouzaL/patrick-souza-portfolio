@@ -1,13 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { disk, folders } from "../../content/disk-report.ts";
+import { folders } from "../../content/disk-report.ts";
 import { demoJobs } from "../../content/trampo-demo.ts";
-import { allPages, expectNoSidewaysScroll, jump, openReady, pages, phone, settled, walk, watchErrors } from "./apoio.ts";
+import { ui } from "../../content/ui.ts";
+import { allPages, center, expectNoSidewaysScroll, frames, jump, openReady, pages, phone, settled, verdictOf, walk, watchErrors } from "./apoio.ts";
 
 /** Quantas telas a home pode ter. O celular é a versão editada da página: resumo primeiro, detalhe sob demanda. */
 const sizes = [
-  { width: 360, height: 780, screens: 20 },
-  { width: 390, height: 844, screens: 18.5 },
-  { width: 430, height: 932, screens: 16.5 },
+  { width: 360, height: 780, screens: 13.7 },
+  { width: 390, height: 844, screens: 12.3 },
+  { width: 430, height: 932, screens: 11.2 },
 ] as const;
 
 /** Controle com menos de 44px. Link no meio de uma frase fica de fora, como na WCAG 2.5.8. */
@@ -33,7 +34,8 @@ for (const { width, height, screens } of sizes) {
       const errors = watchErrors(page);
       await openReady(page, "/");
       await walk(page);
-      expect((await page.evaluate(() => document.documentElement.scrollHeight)) / height).toBeLessThanOrEqual(screens);
+      // A fileira que se ajusta ao item da vez ainda pode estar chegando na altura dela.
+      await expect.poll(async () => (await page.evaluate(() => document.documentElement.scrollHeight)) / height).toBeLessThanOrEqual(screens);
       expect(errors).toEqual([]);
     });
 
@@ -92,7 +94,7 @@ test.describe("toque", () => {
     for (const job of demoJobs) {
       await section.locator("label", { hasText: job.label }).tap();
       await expect(bar.locator("[data-score]")).toHaveText(String(job.score));
-      await expect(section.locator("[aria-live]")).toHaveText(`Nota ${job.score} de 100. ${job.verdict}.`);
+      await expect(section.locator("[aria-live]")).toHaveText(`Nota ${job.score} de 100. ${verdictOf(job)}.`);
     }
     for (const [index, name] of (["Critérios", "Vaga", "Nota"] as const).entries()) {
       const tab = bar.getByRole("button", { name });
@@ -111,85 +113,179 @@ test.describe("toque", () => {
     expect((await bar.boundingBox())!.y).toBeLessThan(72);
   });
 
+  test("Trampo.app: o anel da nota, as vagas e a barra dividem a mesma tela, e nenhum texto entra no anel", async ({ page }) => {
+    await openReady(page, "/");
+    const section = page.locator("#trampo-app");
+    const ring = section.locator(".hud-ring");
+    await settled(section.getByRole("radio").first());
+    await jump(page, await section.locator(".demo-head").evaluate((item) => item.getBoundingClientRect().top + scrollY - 130));
+    for (const job of demoJobs) {
+      await section.locator("label", { hasText: job.label }).tap();
+      await expect(ring.locator("[data-score]")).toHaveText(String(job.score));
+      for (const piece of [ring, section.locator(".demo-bar"), section.locator('[data-criterion="model"]')]) await expect(piece).toBeInViewport({ ratio: 1 });
+    }
+    const { left, bottom } = await ring.evaluate((item) => item.getBoundingClientRect().toJSON());
+    for (const text of [".demo-title", ".demo-ask"]) {
+      const right = await section.locator(text).evaluate((item) => {
+        const range = document.createRange();
+        range.selectNodeContents(item);
+        return range.getBoundingClientRect().right;
+      });
+      expect(right, text).toBeLessThan(left);
+    }
+    expect((await section.locator(".demo-pick .choice").first().boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
+    // A pergunta visível é a mesma que dá nome ao grupo para o leitor de tela.
+    await expect(section.getByRole("group", { name: ui.demo.choose })).toHaveCount(1);
+  });
+
   test("acordeões: fechados na chegada, abertos no toque", async ({ page }) => {
     await openReady(page, "/");
     await walk(page);
     const folds = page.locator("details.fold");
     expect(await folds.count()).toBeGreaterThan(12);
-    expect(await folds.evaluateAll((items) => items.filter((item) => (item as HTMLDetailsElement).open).length)).toBe(0);
+    const open = () => folds.evaluateAll((items) => items.filter((item) => (item as HTMLDetailsElement).open).length);
+    expect(await open()).toBe(0);
     const privacy = page.locator("details.fold", { hasText: "Privacidade" }).first();
-    await privacy.locator("summary").tap();
+    const header = privacy.locator("summary");
+    // O cabeçalho diz o que há dentro, e o leitor de tela sabe o que ele controla e em que estado está.
+    await expect(header).toHaveText(ui.trampo.topics);
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(`[id="${await header.getAttribute("aria-controls")}"]`)).toBeAttached();
+    await header.tap();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
     await expect(privacy.getByText("Perfil e salário nunca vão para a IA.")).toBeVisible();
-    await privacy.locator("summary").tap();
+    // Abrir outro não fecha este.
+    const other = page.locator("#lancaqi details.fold").last().locator("summary");
+    await other.tap();
+    expect(await open()).toBe(2);
+    await expect(privacy.getByText("Perfil e salário nunca vão para a IA.")).toBeVisible();
+    await header.tap();
     await expect(privacy.getByText("Perfil e salário nunca vão para a IA.")).toBeHidden();
+  });
+
+  test("expandir tudo: abre a página inteira para leitura e fecha de novo", async ({ page }) => {
+    await openReady(page, "/");
+    const button = page.getByRole("button", { name: ui.expand.all });
+    await settled(button);
+    const before = await page.evaluate(() => document.documentElement.scrollHeight);
+    await button.tap();
+    const closed = () => page.locator("details.fold").evaluateAll((items) => items.filter((item) => !(item as HTMLDetailsElement).open).length);
+    await expect.poll(closed).toBe(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(before * 1.4);
+    await page.getByRole("button", { name: ui.expand.none }).tap();
+    await expect.poll(closed).toBeGreaterThan(12);
   });
 
   test("LançaQi: a tela real amplia no toque, em tamanho de leitura", async ({ page }) => {
     await openReady(page, "/");
+    await page.locator("details.fold", { hasText: ui.lancaqi.shot }).last().locator("> summary").tap();
     const button = page.getByRole("button", { name: /^Ampliar/ });
     await settled(button);
     await button.tap();
     const zoom = page.getByRole("dialog", { name: "Ampliar a tela real" });
     await expect(zoom).toBeInViewport({ ratio: 0.9 });
     const image = zoom.locator("img");
-    await expect.poll(() => image.evaluate((item: HTMLImageElement) => item.naturalWidth)).toBeGreaterThanOrEqual(1200);
+    // Na primeira vez o servidor ainda vai preparar a imagem neste tamanho.
+    await expect.poll(() => image.evaluate((item: HTMLImageElement) => item.naturalWidth), { timeout: 20_000 }).toBeGreaterThanOrEqual(1200);
     expect(await image.evaluate((item) => item.clientWidth)).toBeGreaterThanOrEqual(1200);
     await zoom.getByRole("button", { name: "Fechar" }).tap();
     await expect(zoom).toBeHidden();
   });
 
-  test("disco: barras no lugar do mapa, proporcionais, e o detalhe abre no toque", async ({ page }) => {
+  test("disco: tocar num bloco do mapa entra na pasta, e a fileira embaixo faz o mesmo", async ({ page }) => {
     await openReady(page, "/");
-    const section = page.locator("#analise-de-disco");
-    await settled(section.getByRole("button", { name: /^Users/ }));
-    await expect(section.locator(".folder-block").first()).toBeHidden();
-    await expect(section.getByRole("button", { expanded: true })).toHaveCount(0);
-    const biggest = Math.max(...folders.map((folder) => folder.gb));
-    const bars = section.locator(".folder-share > span");
-    await expect(bars).toHaveCount(folders.length);
-    for (const [index, folder] of folders.entries()) {
-      const shown = () => bars.nth(index).evaluate((bar) => bar.getBoundingClientRect().width / bar.parentElement!.getBoundingClientRect().width);
-      await expect.poll(shown, folder.name).toBeCloseTo(folder.gb / biggest, 2);
-    }
-    expect(folders.reduce((sum, folder) => sum + folder.gb, 0)).toBeCloseTo(disk.localGb, 2);
-    const windows = section.getByRole("button", { name: /^Windows/ });
-    await windows.tap();
-    await expect(section.getByText("WinSxS", { exact: true })).toBeVisible();
-    await windows.tap();
-    await expect(section.getByText("WinSxS", { exact: true })).toHaveCount(0);
-  });
-
-  test("stack: o filtro acompanha a rolagem da lista, e cada linha abre no toque", async ({ page }) => {
-    await openReady(page, "/");
-    const section = page.locator("#stack");
-    const filter = section.locator(".stack-filter");
-    await settled(filter);
-    const top = await section.locator(".stack-cards").evaluate((list) => list.getBoundingClientRect().top + scrollY);
-    await jump(page, top + 200);
-    await expect(filter).toBeInViewport({ ratio: 1 });
-    expect((await filter.boundingBox())!.y).toBeLessThan(72);
-    await section.locator("label", { hasText: "Aprofundando" }).tap();
-    await expect(section.getByRole("heading", { level: 3 })).toHaveCount(5);
-    const docker = section.locator("details", { has: page.getByRole("heading", { name: "Docker", exact: true }) });
-    await docker.locator("summary").tap();
-    await expect(docker.getByText("Usar a mesma imagem no computador")).toBeVisible();
-    // Abrir a linha puxa o fio até quem trabalha com ela, pela margem e sem encostar no texto.
-    await expect(section.locator(".wires")).toHaveCSS("opacity", "1");
-    const list = (await section.locator(".stack-cards").boundingBox())!;
-    for (const box of await section.locator(".wire, .wire-port").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().right))) expect(box).toBeLessThan(list.x);
+    const stage = page.locator(".disk-stage");
+    await settled(stage.getByRole("button", { name: ui.report.run }));
+    await center(page, ".city");
+    await expect(stage).toHaveAttribute("data-scanning", "false", { timeout: 15_000 });
+    // O nome da pasta que está sendo lida muda o tempo todo, e nenhum deles alarga a tela.
+    await stage.getByRole("button", { name: ui.report.run }).tap();
+    const widths = await stage.evaluate(async (item: HTMLElement) => {
+      const seen = new Set<number>();
+      do {
+        await new Promise(requestAnimationFrame);
+        seen.add(item.offsetWidth);
+      } while (item.dataset.scanning === "true");
+      return [...seen];
+    });
+    expect(widths).toHaveLength(1);
+    await stage.locator(".slab").first().tap();
+    await expect(stage.locator(".slab").first()).toHaveAttribute("data-on", "true");
+    await expect(stage.locator(".folder-detail")).toContainText(folders[0].children[0]!.name);
+    await stage.locator(".disk-list button").first().tap();
+    await expect(stage.locator('.slab[data-on="true"]')).toHaveCount(0);
     await expectNoSidewaysScroll(page);
   });
 
-  test("sem ponteiro, nada de inclinação nem de ímã", async ({ page }) => {
+  test("o que se ajusta ao item da vez já nasce na altura certa: a página não encolhe debaixo de quem lê", async ({ page }) => {
+    const names = [".demo-track", ".trail-row"];
+    await page.addInitScript((list) => {
+      const measure = () => Object.assign(window, { born: list.map((name) => document.querySelector<HTMLElement>(name)!.offsetHeight) });
+      addEventListener("DOMContentLoaded", () => void document.fonts.ready.then(measure));
+    }, names);
     await openReady(page, "/");
-    const badge = page.locator("#aws .badge-link").first();
-    await settled(badge);
-    const cta = page.locator("#contato .cta");
-    for (const target of [badge, cta]) {
-      await target.dispatchEvent("pointermove", { pointerType: "touch", clientX: 200, clientY: 200, bubbles: true });
+    for (const [index, name] of names.entries()) {
+      await page.locator(name).scrollIntoViewIfNeeded();
+      await expect(page.locator(name)).toHaveAttribute("style", /height/, { timeout: 15_000 });
+      const [born, now] = await page.locator(name).evaluate((item: HTMLElement, place) => [(window as unknown as { born: number[] }).born[place]!, item.offsetHeight], index);
+      expect(Math.abs(now! - born!), name).toBeLessThanOrEqual(4);
     }
-    expect(await badge.getAttribute("data-lit")).toBeNull();
-    expect(await badge.locator(".badge-plate").evaluate((plate) => plate.style.transform)).toBe("");
-    expect(await cta.evaluate((item) => item.style.translate)).toBe("");
+  });
+
+  test("fileiras: o dedo puxa qualquer uma, no alto, no meio e embaixo", async ({ page }) => {
+    await openReady(page, "/");
+    await walk(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined || y === undefined ? [] : [{ x, y }] });
+    let pulled = 0;
+    for (const row of await page.locator(".slider-row, .demo-track, .trail-row").all()) {
+      const name = (await row.getAttribute("class"))!;
+      if (!(await row.evaluate((item) => item.checkVisibility() && item.scrollWidth > item.clientWidth + 60))) continue;
+      for (const part of [0.2, 0.5, 0.8]) {
+        await row.evaluate((item) => {
+          item.scrollTo({ left: 0, behavior: "instant" });
+          const box = item.getBoundingClientRect();
+          scrollTo({ top: box.top + scrollY - Math.max((innerHeight - box.height) / 2, 120), behavior: "instant" });
+        });
+        // O dedo encosta no que está desenhado: a rolagem precisa ter chegado à tela.
+        await frames(page, 3);
+        await page.waitForTimeout(200);
+        // Em cima de um controle deslizante o dedo mexe nele, e não na fileira: o gesto começa ao lado.
+        const from = await row.evaluate((item, share) => {
+          const box = item.getBoundingClientRect();
+          const [x, y] = [Math.min(box.right, innerWidth) - 40, Math.min(box.top + box.height * share, innerHeight - 60)];
+          const free = [0, 26, -26, 52].find((step) => !document.elementFromPoint(x, y + step)?.closest('input[type="range"]'));
+          return { x, y: y + (free ?? 0) };
+        }, part);
+        await touch("touchStart", from.x, from.y);
+        for (let step = 1; step <= 10; step += 1) await touch("touchMove", from.x - step * 22, from.y);
+        await expect.poll(() => row.evaluate((item) => item.scrollLeft), { message: `${name}, a ${part} da altura` }).toBeGreaterThan(40);
+        await touch("touchEnd");
+      }
+      pulled += 1;
+    }
+    expect(pulled).toBeGreaterThanOrEqual(5);
+  });
+
+  test("trajetória: o marco da vez acende conforme a fileira anda", async ({ page }) => {
+    await openReady(page, "/");
+    await center(page, ".trail-row");
+    const row = page.locator(".trail-row");
+    const cards = row.locator("li");
+    await expect(cards.first()).toHaveAttribute("data-lit", "true");
+    await expect(cards.nth(3)).toHaveAttribute("data-lit", "false");
+    await row.evaluate((item) => item.scrollTo({ left: item.scrollWidth, behavior: "instant" }));
+    await expect(cards.last()).toHaveAttribute("data-lit", "true");
+    await expect(cards.last()).toBeInViewport({ ratio: 0.9 });
+  });
+
+  test("sem ponteiro, os botões do contato não saem do lugar", async ({ page }) => {
+    await openReady(page, "/");
+    const cta = page.locator("#contato .cta");
+    await settled(cta);
+    await cta.dispatchEvent("pointermove", { pointerType: "touch", clientX: 200, clientY: 200, bubbles: true });
+    await page.waitForTimeout(300);
+    expect(await cta.evaluate((item) => getComputedStyle(item).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
   });
 });

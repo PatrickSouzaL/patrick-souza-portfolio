@@ -1,4 +1,4 @@
-import { approvalQueue as ptQueue, cases as pt, forgeRates, promptGate, valueFlow } from "../cases.ts";
+import { approvalQueue as ptQueue, attacks as ptAttacks, cases as pt, forgeRates, promptGate, valueFlow } from "../cases.ts";
 import type { ApprovalQueue, Project, PromptGate, Shape } from "../dictionary";
 import type { Evidence } from "../schema";
 
@@ -293,6 +293,12 @@ export const queue: ApprovalQueue = {
   rule: "see the rule",
   items: ptQueue.items.map((item, index) => ({ ...item, kind: kinds[index]! })),
 };
+
+export const attacks = [
+  { chip: null, label: "Send a made-up amount", stop: 1, answer: "Ignored the {claimed} sent and calculated {value}, for 9 km by motorcycle at the company’s rate." },
+  { chip: "paid", label: "Mark as paid without approval", stop: 2, answer: "Invalid status transition: from pending to paid." },
+  { chip: "other company", label: "Read another company’s expenses", stop: 3, answer: "0 rows. Each query sees only its own." },
+] as const satisfies Shape<typeof ptAttacks>;
 
 /** Como no original, cada regra repete uma frase do case. */
 export const flow = [

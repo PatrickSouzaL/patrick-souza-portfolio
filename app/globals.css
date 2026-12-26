@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./trampo-ui.css";
 @import "./ambient.css";
+@import "./system.css";
+@import "./moments.css";
+@import "./depth.css";
 
 /*
  * Só os tokens da direção de arte. A paleta padrão do Tailwind fica desligada, e os tamanhos pequenos também:
@@ -54,7 +57,7 @@
   --accent: var(--color-phosphor);
   --header: 3.25rem;
   /* Respiro de cima e de baixo de cada seção. O salto por âncora desconta o de cima inteiro. */
-  --section: clamp(2rem, 5.8vw, 5.25rem);
+  --section: clamp(1.5rem, 5.8vw, 5.25rem);
   --grain: 256px;
   /* O tom médio do fundo já com o grão. O que se dissolve no fundo termina nele, senão aparece uma borda. */
   --ground: color-mix(in srgb, var(--color-obsidian-950), white 1.5%);
@@ -75,6 +78,8 @@
   --t-micro: 150ms;
   --t-reveal: 500ms;
   --t-sign: 900ms;
+  /* Uma peça que muda de tamanho ou se levanta. */
+  --t-fit: 340ms;
   --shift: 1rem;
   --rise: translateY(var(--shift));
   --step: 50ms;
@@ -90,6 +95,8 @@
   @media (prefers-reduced-motion: reduce) {
     --t-reveal: 200ms;
     --t-sign: 1ms;
+    --t-fit: 1ms;
+    --bump: 1;
     --shift: 0rem;
     --rise: none;
     --step: 0ms;
@@ -141,10 +148,16 @@
     border-radius: 2px;
   }
 
-  /* Sem script as abas não trocam: as duas aparecem em sequência. O Tailwind esconde `hidden` com `!important`, nesta camada. */
+  /*
+   * Sem script as abas não trocam: as duas aparecem em sequência. E o botão do terminal, que não teria o que abrir, sai.
+   * O Tailwind esconde `hidden` com `!important`, nesta camada.
+   */
   @media (scripting: none) {
     [role="tabpanel"][hidden] {
       display: block !important;
+    }
+    [aria-haspopup="dialog"] {
+      display: none !important;
     }
   }
 
@@ -249,7 +262,9 @@
   background: var(--color-surface);
   border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
   border-radius: var(--radius-md);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 5%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 5%, transparent),
+    var(--shade-content);
 }
 
 /* Link de texto: a linha existe parada e fica inteira no hover e no foco. */
@@ -472,12 +487,6 @@
     overflow: clip;
     padding-block: var(--section);
   }
-  /* A faixa mais clara nasce e morre em degradê: o fundo muda de altura sem linha de corte. */
-  .band {
-    --lift: color-mix(in srgb, var(--color-ink) 2.6%, transparent);
-    background: linear-gradient(to bottom, transparent, var(--lift) 9rem, var(--lift) calc(100% - 9rem), transparent);
-  }
-
   /* Refrão da página: número, assunto e uma linha que cresce. */
   .eyebrow {
     display: flex;
@@ -586,12 +595,6 @@
     transition: transform var(--t-sign) var(--ease-out);
   }
 
-  /* O que se mexe com a rolagem só existe perto da tela. Quem marca a seção distante é o script; sem ele, fica tudo ligado. */
-  [data-far] :is(.relief, .portrait-color, .badge-sheen),
-  [data-far] .thread::after {
-    visibility: hidden;
-  }
-
   /* O que troca de conteúdo entra com um passo curto. Sem suporte a @starting-style, aparece direto. */
   .enter {
     transition:
@@ -614,8 +617,36 @@
     display: flex;
     align-items: center;
     gap: 0.875rem;
-    min-height: 3rem;
+    min-height: 3.25rem;
     padding-block: 0.375rem;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    & > .display-3 {
+      font-size: 1.1875rem;
+      line-height: 1.3;
+    }
+  }
+  /* A abertura anda no lugar, sem script: onde o navegador não sabe animar a altura, ela só aparece. */
+  @media (width < 64rem) and (prefers-reduced-motion: no-preference) {
+    @supports (interpolate-size: allow-keywords) {
+      .fold {
+        interpolate-size: allow-keywords;
+      }
+      .fold::details-content {
+        block-size: 0;
+        overflow-y: clip;
+        transition:
+          block-size 420ms var(--ease-out),
+          content-visibility 420ms allow-discrete;
+      }
+      .fold[open]::details-content {
+        block-size: auto;
+      }
+    }
   }
   .fold-mark {
     display: grid;
@@ -626,24 +657,29 @@
     margin-left: auto;
     color: var(--color-mute);
 
+    /* Duas hastes formam a seta. Aberto, ela aponta para cima. */
     &::before,
     &::after {
       content: "";
       grid-area: 1 / 1;
-      width: 1rem;
+      width: 0.6875rem;
       height: 2px;
       border-radius: 1px;
       background: currentColor;
+      transition: transform var(--t-reveal) var(--ease-out);
+    }
+    &::before {
+      transform: translateX(-0.21875rem) rotate(45deg);
     }
     &::after {
-      width: 2px;
-      height: 1rem;
-      transition: transform var(--t-micro) var(--ease-out);
+      transform: translateX(0.21875rem) rotate(-45deg);
     }
   }
-  [open] > summary > .fold-mark::after,
-  [aria-expanded="true"] > .fold-mark::after {
-    transform: scaleY(0);
+  [open] > summary > .fold-mark::before {
+    transform: translateX(-0.21875rem) rotate(-45deg);
+  }
+  [open] > summary > .fold-mark::after {
+    transform: translateX(0.21875rem) rotate(45deg);
   }
   @media (width < 64rem) {
     .fold[open] > .fold-body {
@@ -665,43 +701,27 @@
         display: none;
       }
     }
-    /* O texto se alinha com o título, e não com o ícone. */
-    .fold-indent > .fold-body {
-      margin-top: -0.375rem;
-      padding-left: 3.625rem;
+    .fold-bare > summary {
+      display: none;
     }
   }
 
   /* ---------- Fio que liga uma lista ---------- */
 
   /*
-   * O fio se completa com a rolagem: a ponta fica a 65% da altura da tela, e cada nó acende quando ela passa. A linha
-   * acesa já está pronta embaixo; uma capa com a cor e o grão do fundo desliza para fora, e as marcas apagadas ficam
-   * por cima das duas. Assim um só elemento se mexe por lista, e não um por item. `--knot` é a altura do nó dentro do
-   * item. Sem suporte, com movimento reduzido ou sem animação não há capa: tudo está ligado.
+   * O fio se completa com a rolagem: a ponta fica a 65% da altura da tela, e cada nó acende quando ela passa. O traço
+   * apagado está sempre lá; o aceso cresce por cima dele, no ritmo de cada item, e o fundo vivo aparece em volta.
+   * `--knot` é a altura do nó dentro do item. Sem suporte ou com movimento reduzido, tudo está ligado.
    */
   .thread {
-    position: relative;
-    isolation: isolate;
-    view-timeline: --fio block;
-    /* Sem isto a linha do tempo desconta o `scroll-padding` do cabeçalho, e a ponta do fio corre na frente da leitura. */
-    view-timeline-inset: 0px;
-    /* Corta a capa que já passou do fim. A folga é do anel de foco da primeira e da última linha. */
-    overflow-y: clip;
     margin-block: -0.5rem;
     padding-block: 0.5rem;
 
-    &::after {
-      content: "";
-      position: absolute;
-      z-index: 1;
-      inset: 0 auto 0 -0.3125rem;
-      width: 1.4375rem;
-      background: url("/assets/grao.png") 0 0 / var(--grain) var(--color-obsidian-950);
-      transform: translateY(100%);
-    }
     & > li {
       position: relative;
+      view-timeline: --item block;
+      /* Sem isto a linha do tempo desconta o `scroll-padding` do cabeçalho, e a ponta do fio corre na frente da leitura. */
+      view-timeline-inset: 0px;
     }
     & > li:not(:last-child)::before,
     & > li:not(:last-child)::after {
@@ -711,11 +731,11 @@
       bottom: calc(0.40625rem - var(--knot));
       left: 0.34375rem;
       width: 2px;
-      background: var(--accent);
+      background: color-mix(in srgb, var(--color-ink) 16%, transparent);
     }
     & > li:not(:last-child)::after {
-      z-index: 2;
-      background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+      background: var(--accent);
+      transform-origin: top;
     }
   }
   .thread-node {
@@ -724,28 +744,33 @@
     left: 0;
     width: 0.8125rem;
     height: 0.8125rem;
+    border: 2px solid color-mix(in srgb, var(--color-ink) 48%, transparent);
     border-radius: 999px;
-    background: var(--accent);
+    background: var(--color-obsidian-950);
 
     &::after {
       content: "";
       position: absolute;
-      z-index: 2;
-      inset: 0;
-      border: 2px solid color-mix(in srgb, var(--color-ink) 48%, transparent);
+      inset: -2px;
       border-radius: inherit;
+      background: var(--accent);
     }
     /* O halo é só do que está no ar ou continua em andamento. */
-    [data-now="true"] > & {
+    [data-now="true"] > &::after {
       box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
     }
   }
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
-      .thread::after {
-        animation: uncover linear both;
-        animation-timeline: --fio;
-        animation-range: cover 35svh cover calc(100% - 65svh);
+      .thread > li:not(:last-child)::after {
+        animation: grow-y linear both;
+        animation-timeline: --item;
+        animation-range: cover calc(35svh + 1.5rem) cover calc(100% - 65svh + 1.5rem);
+      }
+      .thread-node::after {
+        animation: fade-in linear both;
+        animation-timeline: --item;
+        animation-range: cover 35svh cover calc(35svh + 1.5rem);
       }
     }
   }
@@ -810,6 +835,7 @@
     width: auto;
     margin: 0;
     padding: 0.5rem;
+    box-shadow: var(--shade-over);
     border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
     border-radius: var(--radius-md);
     background: var(--color-raised);
@@ -840,6 +866,7 @@
       padding: 0;
       border: 0;
       background: none;
+      box-shadow: none;
       opacity: 1;
       transform: none;
       overflow: visible;
@@ -882,9 +909,19 @@
     }
     > a {
       color: var(--color-mute);
-      text-decoration: underline 1px;
-      text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
-      text-underline-offset: 0.3em;
+    }
+    /* A linha marca o idioma em que a página está, e fica com ele quando ele muda. */
+    > [aria-current]::after {
+      content: "";
+      position: absolute;
+      right: 0.625rem;
+      bottom: 0.625rem;
+      width: 1.25rem;
+      height: 2px;
+      background: var(--color-phosphor);
+    }
+    > [aria-current] ~ *::after {
+      left: 0.625rem;
     }
     > a:focus-visible {
       color: var(--color-ink);
@@ -903,71 +940,6 @@
     }
   }
 
-  /* ---------- Relevo ---------- */
-
-  /*
-   * A moldura termina junto com a seção e a máscara dissolve os quatro lados antes disso: vale igual para a cena e
-   * para o pôster, em qualquer tela. Ao rolar, o campo inteiro some por opacidade antes de alcançar o cabeçalho.
-   */
-  .relief {
-    --fade-top: 8%;
-    --solid-top: 40%;
-    --solid-bottom: 68%;
-    --fade-bottom: 97%;
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    overflow: hidden;
-    mask-image:
-      linear-gradient(to bottom, transparent var(--fade-top), #000 var(--solid-top), #000 var(--solid-bottom), transparent var(--fade-bottom)),
-      linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%);
-    mask-composite: intersect;
-
-    @media (min-width: 64rem) {
-      --solid-top: 46%;
-      --solid-bottom: 70%;
-    }
-  }
-  .relief[data-arc="sai"] {
-    @media (width < 64rem) {
-      inset: 0 0 auto;
-      height: 100svh;
-    }
-    @supports (animation-timeline: scroll()) {
-      animation: fade-out linear both;
-      animation-timeline: scroll(root);
-      animation-range: 24svh 88svh;
-    }
-  }
-
-  /*
-   * O primeiro quadro da página é só o texto. A paisagem pediria à placa de vídeo quase metade do trabalho dele, então
-   * fica de fora e clareia logo em seguida.
-   */
-  .hero-scape {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    animation:
-      appear 1ms var(--t-micro) backwards,
-      fade-in var(--t-reveal) var(--ease-out) var(--t-micro) backwards;
-  }
-  /* Escurece o relevo atrás do texto da abertura. O contraste da leitura vem antes da paisagem. */
-  .hero-veil {
-    --shade: color-mix(in srgb, var(--color-obsidian-950) 90%, transparent);
-    position: absolute;
-    z-index: -1;
-    inset: 0 0 auto;
-    height: 100svh;
-    background: linear-gradient(to top, var(--shade) 9rem, transparent 21rem);
-
-    @media (min-width: 64rem) {
-      inset: 0;
-      height: auto;
-      background: radial-gradient(ellipse 62% 40% at 24% 32%, var(--shade) 44%, transparent 100%);
-    }
-  }
-
   @media print {
     [data-reveal] {
       opacity: 1 !important;
@@ -978,16 +950,6 @@
 
 @keyframes fade-in {
   from {
-    opacity: 0;
-  }
-}
-@keyframes appear {
-  from {
-    visibility: hidden;
-  }
-}
-@keyframes fade-out {
-  to {
     opacity: 0;
   }
 }
@@ -1004,11 +966,6 @@
     transform: scaleY(0);
   }
   to {
-    transform: none;
-  }
-}
-@keyframes uncover {
-  from {
     transform: none;
   }
 }
@@ -1030,10 +987,12 @@
     font-family: var(--font-jetbrains), ui-monospace, monospace;
     border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
     border-radius: 4px;
+    box-shadow: var(--shade-over);
     overflow: hidden;
   }
+  /* Deixa ver a cena do fundo recuar e sair de foco. */
   dialog::backdrop {
-    background: color-mix(in srgb, var(--color-obsidian-950) 82%, transparent);
+    background: color-mix(in srgb, var(--color-obsidian-950) 72%, transparent);
   }
 
   /* Código do lab: um branco só, em intensidades. Nenhuma cor além da alerta existe por enfeite. */
@@ -1080,6 +1039,53 @@
 @layer components {
   /* ---------- Abertura ---------- */
 
+  /*
+   * No computador a seção é mais alta que a tela e o quadro fica preso: a rolagem dirige a câmera antes de a página
+   * andar. No celular ela tem a altura do conteúdo.
+   */
+  .hero {
+    position: relative;
+
+    @media (min-width: 64rem) {
+      height: 165svh;
+    }
+  }
+  .hero-frame {
+    position: relative;
+
+    @media (min-width: 64rem) {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+  }
+  .hero-grid {
+    @media (min-width: 64rem) {
+      padding-top: max(8rem, 15svh);
+    }
+    /* Janela baixa, como a de um notebook com a barra do navegador: o cartão inteiro cabe acima da barra de estado. */
+    @media (min-width: 64rem) and (height < 40rem) {
+      padding-top: 5.5rem;
+    }
+  }
+  /* A primeira tela do celular: título em cima, relevo no meio, botões embaixo. */
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: calc(100svh - var(--status));
+    padding-block: calc(var(--header) + 1.75rem) 4.75rem;
+
+    @media (min-width: 48rem) {
+      padding-top: 8rem;
+    }
+    @media (min-width: 64rem) {
+      display: block;
+      min-height: 0;
+      padding: 0;
+    }
+  }
   .hero-name {
     font-weight: 600;
     font-size: clamp(2.75rem, 12.4vw, 3.5rem);
@@ -1087,7 +1093,7 @@
     letter-spacing: -0.03em;
 
     @media (min-width: 64rem) {
-      font-size: clamp(3.5rem, 4.6vw, 4rem);
+      font-size: clamp(3.5rem, 5.4vw, 5rem);
     }
   }
   .hero-role {
@@ -1098,9 +1104,153 @@
     text-wrap: balance;
 
     @media (min-width: 64rem) {
-      font-size: clamp(2rem, 2.9vw, 2.625rem);
+      font-size: clamp(2rem, 3.1vw, 2.875rem);
       letter-spacing: -0.02em;
     }
+  }
+  /* A palavra é a máscara dela mesma. A folga de baixo é da perna do `ç` e do `g`, e o recuo a devolve à linha. */
+  .word {
+    display: inline-block;
+    overflow: clip;
+    vertical-align: top;
+    margin-bottom: -0.14em;
+    padding-bottom: 0.14em;
+
+    & > span {
+      display: inline-block;
+      transform-origin: 0 100%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .word > span {
+      animation: word-in 1.1s var(--ease-out) calc(120ms + var(--ordem) * 85ms) backwards;
+    }
+    .hero-lead {
+      animation: rise-in var(--t-sign) var(--ease-out) 620ms backwards;
+    }
+    .hero-actions {
+      animation: rise-in var(--t-sign) var(--ease-out) 740ms backwards;
+    }
+    /* A entrada é da peça de dentro: a de fora anda com a rolagem, e o GSAP guardaria a posição do meio da entrada. */
+    .hero-card > .lifted {
+      animation: card-in 1.2s var(--ease-out) 420ms backwards;
+    }
+  }
+  /* Quantos testes estão acesos: o retorno da brincadeira com o relevo. Só existe com o fundo vivo. */
+  .hero-meter {
+    position: absolute;
+    top: calc(100svh - var(--status) - 4.25rem);
+    left: 0;
+    right: 0;
+    max-width: 88rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 3.6vw, 3.5rem);
+    opacity: 0;
+    transition: opacity var(--t-sign) var(--ease-out) 600ms;
+    pointer-events: none;
+    font-family: var(--font-jetbrains), ui-monospace, monospace;
+    font-size: var(--text-code);
+    line-height: 1.4;
+    color: var(--color-soft);
+
+    [data-field="live"] & {
+      opacity: 1;
+    }
+    @media (min-width: 64rem) {
+      top: auto;
+      bottom: calc(var(--status) + 1.5rem);
+    }
+  }
+  .hero-meter-line {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    align-items: baseline;
+    gap: 0 1.5rem;
+  }
+  .hero-meter-count {
+    min-width: 30ch;
+    color: var(--color-ink);
+  }
+  /* No celular só cabe um dos dois: parado, o convite; mexendo, a contagem. */
+  @media (width < 64rem) {
+    .hero-meter-line {
+      display: grid;
+
+      & > * {
+        grid-area: 1 / 1;
+        transition: opacity var(--t-fit) var(--ease-out);
+      }
+    }
+    .hero-meter[data-rest] .hero-meter-count,
+    .hero-meter:not([data-rest]) .hero-meter-hint {
+      opacity: 0;
+    }
+  }
+  /* Celular deitado: embaixo dos botões não sobra altura, e o convite vai para o lado deles. */
+  @media (width < 64rem) and (height < 34rem) {
+    .hero-copy {
+      padding-block: calc(var(--header) + 1rem) 1.25rem;
+    }
+    .hero-meter {
+      left: auto;
+      right: calc(clamp(1.25rem, 3.6vw, 3.5rem) + 3.25rem);
+      margin: 0;
+      padding: 0;
+      text-align: right;
+    }
+    .hero-meter-count {
+      min-width: 0;
+    }
+  }
+  @media (width < 40rem) and (height < 34rem) {
+    .hero-meter {
+      display: none;
+    }
+  }
+  /* Celular estreito: a contagem quebra em duas linhas antes de chegar ao botão do sensor. */
+  @media (width < 22rem) {
+    .hero-meter {
+      right: 3.25rem;
+    }
+    .hero-meter-count {
+      min-width: 0;
+    }
+  }
+  .hero-meter-bar {
+    display: block;
+    width: min(100%, 17rem);
+    height: 2px;
+    margin-top: 0.5rem;
+    overflow: clip;
+    background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+
+    & > span {
+      display: block;
+      height: 100%;
+      background: var(--color-phosphor);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform var(--t-micro) linear;
+    }
+  }
+}
+
+@keyframes word-in {
+  from {
+    transform: translateY(112%) rotate(7deg);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(3rem) scale(0.96);
   }
 }
 
@@ -1258,180 +1408,13 @@
       color: var(--ui-bad);
     }
   }
-  .option {
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.625rem;
-    padding-inline: 0.6rem;
-    border: 1px dashed color-mix(in srgb, var(--color-ink) 22%, transparent);
-    border-radius: var(--radius-md);
-    line-height: 1.3;
-    color: var(--color-mute);
-
-    &[data-on="true"] {
-      border: 1px solid color-mix(in srgb, var(--color-ink) 26%, transparent);
-      background: color-mix(in srgb, var(--color-ink) 9%, transparent);
-      color: var(--color-ink);
-    }
-  }
-
-  /*
-   * As três partes ficam lado a lado quando cabem. Antes disso viram um carrossel com encaixe, e a barra acima dele
-   * acompanha a rolagem da seção com a nota sempre à vista.
-   */
-  .demo-bar {
-    position: sticky;
-    z-index: 5;
-    top: calc(var(--header) + 0.25rem);
-    display: flex;
-    gap: 0.375rem;
-    margin-block: 1rem 1.25rem;
-    padding: 0.375rem;
-    border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
-    border-radius: var(--radius-md);
-    background: var(--color-raised);
-    --edge: transparent;
-
-    @media (min-width: 80rem) {
-      display: none;
-    }
-  }
-  /* Enquanto espera a vez, nada está aceso: os sinais entram na ordem da conta. */
-  [data-signature="armada"] .trampo-ui :is([data-mark], [data-points], [data-verdict], [data-meter], [data-score]),
-  .demo-bar:has(+ [data-signature="armada"]) [data-score] {
-    opacity: 0;
-  }
-  /* Critério abaixo da tela: espera apagado e acende quando a rolagem chega nele. Quem marca a espera é o script. */
-  .criterion {
-    padding-block: var(--row);
-  }
-  .criterion,
-  .criterion .outcome {
-    transition: opacity var(--t-reveal) var(--ease-out);
-  }
-  .criterion[data-peek="true"] {
-    --lit: 1;
-  }
-  @media screen {
-    .criterion[data-wait] {
-      opacity: 0.32;
-      transition: none;
-    }
-    .criterion[data-wait] .outcome {
-      opacity: 0;
-      transition: none;
-    }
-  }
-  /*
-   * A folga interna dos três painéis: borda, blocos, linha de critério, linha da conta e o sinal ao lado dela.
-   * No computador os três passos fecham numa tela, e em janela baixa apertam mais um ponto. A letra é sempre a mesma.
-   */
-  .demo-track {
-    --pad: 0.875rem;
-    --step: 0.625rem;
-    --row: 0.625rem;
-    --line: 2px;
-
-    @media (min-width: 80rem) {
-      --pad: 0.75rem;
-      --step: 0.5rem;
-      --row: 0.4375rem;
-      --line: 1px;
-    }
-    @media (min-width: 80rem) and (max-height: 50rem) {
-      --pad: 0.625rem;
-      --row: 0.3125rem;
-      --line: 0px;
-      --mark: 1.25rem;
-    }
-  }
-  .demo-track {
-    --gutter: clamp(1.25rem, 3.6vw, 3.5rem);
-    position: relative;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: min(100%, 26rem);
-    grid-template-rows: auto 1fr;
-    gap: 1rem 0.75rem;
-    margin-inline: calc(var(--gutter) * -1);
-    padding-inline: var(--gutter);
-    scroll-padding-inline: var(--gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-
-    /* O trilho vai de borda a borda: a marca de foco entra, para não ser cortada. */
-    &:focus-visible {
-      outline-offset: -2px;
-    }
-    & > li {
-      display: grid;
-      grid-row: span 2;
-      grid-template-rows: subgrid;
-      align-items: start;
-      scroll-snap-align: start;
-    }
-    @media (min-width: 80rem) {
-      grid-auto-flow: row;
-      grid-template-columns: minmax(0, 3.6fr) minmax(0, 4.1fr) minmax(0, 24.375rem);
-      grid-auto-columns: auto;
-      gap: 0.875rem 2.25rem;
-      margin: 1.25rem 0 0;
-      padding: 0;
-      overflow: visible;
-    }
-  }
-  .popup-lift {
-    position: relative;
-
-    &::before {
-      content: "";
-      position: absolute;
-      inset: -5rem;
-      z-index: -1;
-      background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 16%, transparent), transparent);
-      pointer-events: none;
-
-      @media (width < 80rem) {
-        display: none;
-      }
-    }
-  }
-
-  /* No computador, o assunto fica de um lado e o texto do outro. */
-  @media (min-width: 64rem) {
-    .fold-row {
-      display: grid;
-      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-      column-gap: 2.5rem;
-      align-items: start;
-    }
-  }
 
   /* ---------- 03 LançaQi ---------- */
-
-  /* Papel quadriculado de projeto. Só aqui, porque só aqui o desenho é uma arquitetura. */
-  .blueprint {
-    position: relative;
-
-    &::before {
-      --line: color-mix(in srgb, var(--color-ink) 6%, transparent);
-      content: "";
-      position: absolute;
-      inset: -3rem -2rem;
-      z-index: -1;
-      background:
-        linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 2rem 2rem,
-        linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / 2rem 2rem;
-      mask-image: radial-gradient(closest-side, #000 40%, transparent);
-      pointer-events: none;
-    }
-  }
 
   /* No celular, a tela inteira encolhida não se lê: a moldura mostra a fila em tamanho de leitura. */
   .shot {
     overflow: hidden;
+    background: var(--color-surface);
 
     & > img {
       width: 100%;
@@ -1458,6 +1441,7 @@
     border: 1px solid color-mix(in srgb, var(--color-ink) 20%, transparent);
     border-radius: var(--radius-md);
     background: var(--color-raised);
+    box-shadow: var(--shade-over);
     color: inherit;
     overflow: hidden;
 
@@ -1469,266 +1453,8 @@
       background: color-mix(in srgb, var(--color-obsidian-950) 86%, transparent);
     }
   }
-
-  /* Quatro camadas em um trilho. O pulso anda na direção da leitura: para baixo no celular, para a direita aqui. */
-  .flow {
-    --pitch: 0.875rem;
-    position: relative;
-    display: grid;
-    gap: var(--pitch);
-
-    & > ol {
-      display: contents;
-    }
-    & li {
-      position: relative;
-      padding-left: 2.75rem;
-    }
-    @media (min-width: 64rem) {
-      --pitch: 1.5rem;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-
-      & li {
-        padding: 3.25rem 1rem 0 0;
-      }
-    }
-  }
-  /* A área vai da primeira à terceira camada, e o recuo negativo leva a ponta até o centro da última. */
-  .flow-track {
-    position: absolute;
-    grid-row: 1 / 4;
-    inset: 0.8125rem auto calc(-0.8125rem - var(--pitch)) 0.75rem;
-    width: 2px;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-ink) 22%, transparent);
-
-    @media (min-width: 64rem) {
-      grid-area: 1 / 1 / 2 / 4;
-      inset: 0.75rem calc(-0.8125rem - var(--pitch)) auto 0.8125rem;
-      width: auto;
-      height: 2px;
-    }
-  }
-  /* A peça tem o comprimento do trilho, para andar em porcentagem dele. A luz ocupa só o começo. */
-  .flow-light {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-
-    &::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto;
-      height: 5rem;
-      background: linear-gradient(to bottom, transparent, var(--accent));
-    }
-    @media (min-width: 64rem) {
-      &::before {
-        inset: 0 auto 0 0;
-        width: 14rem;
-        height: auto;
-        background: linear-gradient(to right, transparent, var(--accent));
-      }
-    }
-  }
-  /* A camada inteira é o alvo: apontar, focar ou tocar troca a descrição pela regra que ela impõe, no mesmo lugar. */
-  .flow-key {
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-  }
-  .flow-detail,
-  .flow-rule {
-    grid-area: 1 / 1;
-    transition: opacity var(--t-micro) var(--ease-out);
-  }
-  .flow-rule,
-  .flow-step:is([data-rule="true"], :has(> .flow-key:focus-visible)) .flow-detail {
-    opacity: 0;
-  }
-  .flow-step:is([data-rule="true"], :has(> .flow-key:focus-visible)) .flow-rule {
-    opacity: 1;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .flow-step:hover .flow-detail {
-      opacity: 0;
-    }
-    .flow-step:hover .flow-rule {
-      opacity: 1;
-    }
-  }
-
-  .flow-node {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: grid;
-    width: 1.625rem;
-    height: 1.625rem;
-    border: 2px solid color-mix(in srgb, var(--color-ink) 45%, var(--color-obsidian-950));
-    border-radius: 999px;
-    background: var(--color-obsidian-950);
-
-    & > :first-child {
-      display: grid;
-      place-items: center;
-      margin: -2px;
-      border-radius: inherit;
-      background: var(--accent);
-      color: var(--color-obsidian-950);
-    }
-  }
-
-  .queue {
-    --gap: 0.5rem;
-    --size: 4.875rem;
-    position: relative;
-    height: calc(3 * var(--size) + 2 * var(--gap));
-    margin-top: 0.875rem;
-    overflow: hidden;
-
-    /* A fila some no fundo da página, e não atrás de uma máscara, que o navegador refaria a cada quadro. */
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, var(--ground), transparent 28%);
-      pointer-events: none;
-    }
-
-    & > ul {
-      display: flex;
-      flex-direction: column;
-      gap: var(--gap);
-      transform: translateY(calc(var(--frente) * -1 * (var(--size) + var(--gap))));
-      transition: transform var(--t-reveal) var(--ease-out);
-    }
-    @media (min-width: 64rem) {
-      --gap: 1.25rem;
-      --size: calc((100% - 2 * var(--gap)) / 3);
-      height: auto;
-      margin-top: 1.25rem;
-
-      &::after {
-        background: linear-gradient(to right, var(--ground), transparent 24%);
-      }
-
-      & > ul {
-        flex-direction: row-reverse;
-        transform: translateX(calc(var(--frente) * (var(--size) + var(--gap))));
-      }
-    }
-    @media (min-width: 80rem) {
-      --size: calc((100% - 3 * var(--gap)) / 4);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      & > ul {
-        transition: none;
-      }
-    }
-  }
-  .ticket {
-    position: relative;
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.125rem;
-    height: 5.5rem;
-    padding-inline: 1rem;
-    border: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    transition: opacity var(--t-reveal) var(--ease-out);
-
-    &[data-place="frente"] {
-      border-color: color-mix(in srgb, var(--color-ink) 34%, transparent);
-      background: var(--color-raised);
-    }
-    &[data-place="saiu"] {
-      opacity: 0;
-    }
-    @media (min-width: 64rem) {
-      width: var(--size);
-      height: 6.5rem;
-    }
-  }
-  /* O texto da frente abre lugar para o carimbo. */
-  [data-place="frente"] > .ticket-detail {
-    margin-right: 6.5rem;
-  }
-  .ticket-stamp {
-    position: absolute;
-    right: 0.875rem;
-    bottom: 0.75rem;
-  }
-
-  [data-signature="armada"] :is(.flow-node > :first-child, .ticket-stamp) {
-    opacity: 0;
-  }
-  .approval[data-run="true"] {
-    & .flow-track > :first-child {
-      animation: flow-down var(--t-sign) var(--ease-out);
-
-      @media (min-width: 64rem) {
-        animation-name: flow-right;
-      }
-    }
-    & .flow-node > :first-child {
-      animation: fade-in var(--t-micro) var(--ease-out) calc(var(--passo) * 240ms) backwards;
-    }
-    & .ticket-stamp {
-      animation: stamp-in var(--t-reveal) var(--ease-out) 800ms backwards;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      & :is(.flow-track > :first-child, .flow-node > :first-child) {
-        animation: none;
-      }
-      & .ticket-stamp {
-        animation: fade-in var(--t-reveal) var(--ease-out);
-      }
-    }
-  }
 }
 
-/* O pulso para em cada camada antes de seguir: a curva vale para cada trecho. */
-@keyframes flow-down {
-  from {
-    opacity: 1;
-    transform: translateY(-5rem);
-  }
-  33% {
-    opacity: 1;
-    transform: translateY(calc(33.33% - 5rem));
-  }
-  66% {
-    opacity: 1;
-    transform: translateY(calc(66.67% - 5rem));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(100%);
-  }
-}
-@keyframes flow-right {
-  from {
-    opacity: 1;
-    transform: translateX(-14rem);
-  }
-  33% {
-    opacity: 1;
-    transform: translateX(calc(33.33% - 14rem));
-  }
-  66% {
-    opacity: 1;
-    transform: translateX(calc(66.67% - 14rem));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(100%);
-  }
-}
 @keyframes stamp-in {
   from {
     opacity: 0;
@@ -1740,7 +1466,7 @@
   /* ---------- 04 Análise de disco ---------- */
 
   /* Enquanto espera a vez, o bloco fica no quadro zero, sem animar a própria preparação. */
-  [data-signature="armada"] :is(.ticks > span, .scan, .folder-block, .folder-share > span),
+  [data-signature="armada"] :is(.ticks > span, .scan),
   [data-signature="armada"] .ticks > span::before {
     transition: none;
   }
@@ -1797,104 +1523,6 @@
     }
   }
 
-  /*
-   * Mapa de pastas: a área diz o tamanho. Cada pasta é uma moldura com contraste de 3:1, dividida entre as subpastas.
-   * A escolhida fica mais clara, no mesmo tom das barras da lista: seleção não é situação, então não é verde.
-   */
-  .folder-block {
-    container-type: size;
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    cursor: pointer;
-    transform-origin: top left;
-    transition: transform var(--t-reveal) var(--ease-out) calc(var(--ordem) * var(--step));
-
-    &::before,
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 2px;
-      border: 1px solid color-mix(in srgb, var(--color-ink) 40%, var(--color-surface));
-      border-radius: 2px;
-    }
-    &::after {
-      border: 2px solid var(--color-ink);
-      opacity: 0;
-      transition: opacity var(--t-micro) var(--ease-out);
-    }
-    &[data-on="true"]::after {
-      opacity: 1;
-    }
-    &[data-on="true"] > .folder-cells > span::after {
-      opacity: calc(0.34 - var(--celula) * 0.045);
-    }
-    &[data-peek="true"]:not([data-on="true"])::after {
-      opacity: 0.55;
-    }
-    &[data-peek="true"]:not([data-on="true"]) > .folder-cells > span::after {
-      opacity: 0.12;
-    }
-  }
-  .folder-row[data-peek="true"] > .row-light {
-    --lit: 1;
-  }
-  /* Rótulo que segue o ponteiro sobre o mapa. Diz o mesmo que a lista. */
-  .folder-tip {
-    position: absolute;
-    top: 0;
-    left: 0;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--color-ink) 28%, transparent);
-    border-radius: var(--radius-md);
-    background: var(--color-obsidian-950);
-    font-size: 1rem;
-    line-height: 1.4;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--t-micro) var(--ease-out);
-
-    &[data-on="true"] {
-      opacity: 1;
-    }
-  }
-  [data-signature="armada"] .folder-block {
-    transform: scale(0);
-  }
-  /* O rótulo só aparece no bloco em que cabe. O nome e o tamanho estão sempre na lista. */
-  .folder-label {
-    display: none;
-    padding: 0.625rem 0.75rem 0;
-    font-size: 1rem;
-    line-height: 1.25;
-
-    @container (min-width: 7.5rem) and (min-height: 6.25rem) {
-      display: block;
-    }
-  }
-  .folder-cells {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    margin: 7px;
-
-    & > span {
-      position: absolute;
-      padding: 1px;
-      background: color-mix(in srgb, var(--color-ink) 15%, var(--color-surface)) content-box;
-
-      &::after {
-        content: "";
-        position: absolute;
-        inset: 1px;
-        background: var(--color-ink);
-        opacity: 0;
-        transition: opacity var(--t-micro) var(--ease-out) calc(var(--celula) * var(--step));
-      }
-    }
-  }
   .folder-bar {
     position: absolute;
     inset: 2px 0;
@@ -1907,31 +1535,6 @@
       transform: scaleX(0) !important;
     }
   }
-  /* Sem script a primeira pasta fica aberta em qualquer tela: seria o único jeito de ver as subpastas. */
-  @media (scripting: enabled) and (width < 64rem) {
-    .folder-detail[data-first="true"] {
-      display: none;
-    }
-  }
-  .folder-share {
-    display: block;
-    height: 0.5rem;
-    margin-top: 0.375rem;
-    overflow: clip;
-    background: color-mix(in srgb, var(--color-ink) 9%, transparent);
-
-    & > span {
-      display: block;
-      height: 100%;
-      background: color-mix(in srgb, var(--color-ink) 72%, transparent);
-      transform-origin: left;
-      transition: transform var(--t-reveal) var(--ease-out) calc(var(--ordem) * var(--step));
-    }
-  }
-  [data-signature="armada"] .folder-share > span {
-    transform: scaleX(0) !important;
-  }
-
   /* Pente de memória: oito chips e o entalhe. Slot vazio fica só com o contorno. */
   .dimm {
     position: relative;
@@ -1969,121 +1572,8 @@
 }
 
 @layer components {
-  /* ---------- 05 AWS ---------- */
-
-  .badge-plate {
-    transition: transform var(--t-micro) var(--ease-out);
-  }
-  .badge-mask {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    mask-size: contain;
-    mask-repeat: no-repeat;
-    mask-position: center;
-
-    & > span {
-      position: absolute;
-      inset: -40%;
-    }
-  }
-  /* Película e brilho: só com mouse ou foco. As cores ficam entre o verde e o ciano, quase sem saturação. */
-  .badge-film,
-  .badge-glare {
-    opacity: 0;
-    transition: opacity var(--t-reveal) var(--ease-out);
-  }
-  .badge-film {
-    background: repeating-linear-gradient(
-      112deg in srgb,
-      transparent 0 4%,
-      oklch(0.88 0.075 160 / 0.5) 8%,
-      oklch(0.9 0.05 185 / 0.42) 11%,
-      oklch(0.86 0.065 205 / 0.44) 14%,
-      transparent 19% 24%
-    );
-    mix-blend-mode: overlay;
-  }
-  .badge-glare {
-    background: radial-gradient(closest-side, rgb(241 245 243 / 0.42), transparent 62%);
-    mix-blend-mode: soft-light;
-  }
-  .badge-link:is([data-lit="true"], :focus-visible) :is(.badge-film, .badge-glare) {
-    opacity: 1;
-  }
-  /* No toque, um reflexo cruza o selo enquanto ele entra na tela. */
-  .badge-sheen {
-    display: none;
-    background: linear-gradient(105deg, transparent 38%, oklch(0.93 0.045 178 / 0.62) 50%, transparent 62%);
-    transform: translateX(-100%);
-  }
-  @media (prefers-reduced-motion: no-preference) and (pointer: coarse) {
-    @supports (animation-timeline: view()) {
-      .badge-link {
-        view-timeline: --selo block;
-      }
-      .badge-sheen {
-        display: block;
-        animation: sheen linear both;
-        animation-timeline: --selo;
-        animation-range: cover 18% cover 48%;
-      }
-    }
-  }
-
-  .topic-cells {
-    padding-bottom: 0.75rem;
-
-    @media (min-width: 64rem) {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 0.75rem;
-      padding-bottom: 0;
-    }
-  }
-  .topic-cell {
-    padding-block: 0.5rem;
-
-    @media (min-width: 64rem) {
-      grid-column: span 2;
-      padding: 0.6875rem 1.125rem;
-      border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
-      border-radius: var(--radius-md);
-      background: color-mix(in srgb, var(--color-surface) 62%, transparent);
-
-      &:nth-child(n + 4) {
-        grid-column: span 3;
-      }
-    }
-  }
-  /* Título de apoio: no celular ele abre o bloco; no computador é só um rótulo acima do conteúdo. */
-  @media (min-width: 64rem) {
-    .fold-quiet > summary > .anchor {
-      display: none;
-    }
-    .fold-quiet > .fold-body > .topic-cells {
-      margin-top: 0.5rem;
-    }
-  }
-
   /* ---------- 06 Stack ---------- */
 
-  /* No computador o filtro sobe para a faixa do título, à direita: os dez cartões fecham na mesma tela. */
-  @media (min-width: 64rem) {
-    .stack-layout {
-      display: grid;
-    }
-    .stack-head {
-      grid-area: 1 / 1;
-    }
-    .stack-filter {
-      grid-area: 1 / 1;
-      place-self: start end;
-    }
-  }
-  .stack-body {
-    position: relative;
-  }
   .stack-levels {
     display: flex;
     flex-wrap: wrap;
@@ -2092,21 +1582,6 @@
     font-size: 1rem;
     line-height: 1.5rem;
     color: var(--color-mute);
-  }
-  .stack-filter {
-    display: flex;
-    gap: 0.375rem;
-
-    @media (width < 64rem) {
-      position: sticky;
-      z-index: 5;
-      top: calc(var(--header) + 0.25rem);
-      padding: 0.375rem;
-      border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
-      border-radius: var(--radius-md);
-      background: var(--color-raised);
-      --edge: transparent;
-    }
   }
   /* Ponto cheio e verde: em produção. Anel vazio: em estudo. */
   .level {
@@ -2127,361 +1602,12 @@
       background: var(--accent);
     }
   }
-  .stack-cards {
-    margin-top: 0.5rem;
-
-    & > li + li {
-      border-top: 1px solid color-mix(in srgb, var(--color-ink) 11%, transparent);
-    }
-    @media (min-width: 64rem) {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-
-      & > li {
-        grid-column: span var(--span);
-      }
-      & > li + li {
-        border-top: 0;
-      }
-    }
-  }
-  /* Fios entre tecnologias que trabalham juntas. Crescem a partir de quem foi apontado e somem juntos. */
-  .wires {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--t-micro) var(--ease-out);
-
-    &[data-on="true"] {
-      opacity: 1;
-    }
-  }
-  .wire {
-    position: absolute;
-    width: var(--comprimento);
-    height: 1px;
-    background: var(--accent);
-    transform-origin: left;
-
-    &[data-back="true"] {
-      transform-origin: right;
-    }
-    &[data-vertical="true"] {
-      width: 1px;
-      height: var(--comprimento);
-      transform-origin: top;
-    }
-    &[data-vertical="true"][data-back="true"] {
-      transform-origin: bottom;
-    }
-  }
-  .wire-port {
-    position: absolute;
-    width: 0.4375rem;
-    height: 0.4375rem;
-    margin: -0.1875rem;
-    border-radius: 999px;
-    background: var(--accent);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .wire {
-      animation: grow-x 240ms var(--ease-out) calc(var(--passo) * 90ms) backwards;
-
-      &[data-vertical="true"] {
-        animation-name: grow-y;
-      }
-    }
-    .wire-port {
-      animation: fade-in var(--t-micro) var(--ease-out) calc(var(--passo) * 90ms + 120ms) backwards;
-    }
-  }
-  .stack-card {
-    & > summary {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      align-content: center;
-      column-gap: 1rem;
-      min-height: 3.5rem;
-      padding-block: 0.4375rem;
-    }
-    & .stack-text {
-      display: grid;
-      gap: 0.5rem;
-      padding-bottom: 1.125rem;
-      line-height: 1.55;
-    }
-    @media (width < 64rem) {
-      &[open] > .stack-text {
-        animation: fold-in var(--t-reveal) var(--ease-out);
-      }
-    }
-    @media (min-width: 64rem) {
-      @supports selector(::details-content) {
-        position: relative;
-        height: 100%;
-        padding: 0.625rem 1.125rem;
-        border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
-        border-radius: var(--radius-md);
-        background: var(--color-surface);
-
-        &::before {
-          content: "";
-          position: absolute;
-          inset: -1px;
-          border: 1px solid color-mix(in srgb, var(--color-ink) 30%, transparent);
-          border-radius: inherit;
-          background: color-mix(in srgb, var(--color-ink) 3%, transparent);
-          opacity: 0;
-          transition: opacity var(--t-micro) var(--ease-out);
-        }
-        /* Borda de quem trabalha junto com o cartão apontado. */
-        &::after {
-          content: "";
-          position: absolute;
-          inset: -1px;
-          border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
-          border-radius: inherit;
-          pointer-events: none;
-          opacity: 0;
-          transition: opacity var(--t-micro) var(--ease-out);
-        }
-        [data-linked="true"] > &::after {
-          opacity: 1;
-        }
-        &::details-content {
-          content-visibility: visible;
-        }
-        /* O nível fica ao lado do nome quando cabe, e o sinal de mais, no canto. Quando não cabe, tem a linha inteira. */
-        & > summary {
-          position: static;
-          display: block;
-          min-height: 0;
-          padding-block: 0;
-
-          & > h3 {
-            display: inline;
-            margin-right: 0.75rem;
-          }
-          & > .fold-mark {
-            float: right;
-            margin: 0.25rem 0 0 0.75rem;
-          }
-          & > .stack-levels {
-            display: inline-flex;
-            column-gap: 0.75rem;
-            margin-top: 0;
-          }
-
-          &::after {
-            content: "";
-            position: absolute;
-            z-index: 1;
-            inset: 0;
-          }
-        }
-        /* Uso e objetivo dividem o mesmo lugar: o cartão não muda de tamanho ao trocar. */
-        & .stack-text {
-          margin-top: 0.25rem;
-          padding-bottom: 0;
-          line-height: 1.5;
-
-          & > p {
-            grid-area: 1 / 1;
-            transition:
-              opacity var(--t-reveal) var(--ease-out),
-              transform var(--t-reveal) var(--ease-out);
-          }
-          & > .stack-goal {
-            opacity: 0;
-            transform: translateY(calc(var(--shift) / 2));
-          }
-        }
-        &:is([open], :hover, :has(> summary:focus-visible)) {
-          &::before {
-            opacity: 1;
-          }
-          & .stack-use {
-            opacity: 0;
-            transform: translateY(calc(var(--shift) / -2));
-          }
-          & .stack-text > .stack-goal {
-            opacity: 1;
-            transform: none;
-          }
-        }
-      }
-    }
-  }
-}
-
-@keyframes sheen {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
 }
 
 @layer components {
-  /* ---------- 07 Sobre ---------- */
-
-  /*
-   * Retrato em duas camadas: cinza embaixo, cor em cima. Preso ao lado da linha do tempo, ganha cor conforme a
-   * leitura avança; no celular, enquanto cruza a tela. Sem suporte ou com movimento reduzido, já está colorido.
-   */
-  .about {
-    view-timeline: --sobre block;
-  }
-  .portrait {
-    position: relative;
-    isolation: isolate;
-    aspect-ratio: 4 / 5;
-
-    & > img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: top;
-      /* Na imagem, e não na moldura: arredondar por fora uma camada que muda a cada quadro custa caro. */
-      border-radius: var(--radius-md);
-    }
-    & > :first-child {
-      filter: grayscale(1);
-    }
-    @media (min-width: 64rem) {
-      max-height: 54svh;
-      width: 100%;
-    }
-  }
-  .site-clock {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 1.5rem;
-    margin-top: 0.375rem;
-    visibility: hidden;
-
-    &[data-ready] {
-      visibility: visible;
-    }
-  }
-  /* O lugar do número já está reservado: ele chega depois do HTML e não empurra nada. */
-  .site-clock-now,
-  .site-clock-age {
-    display: inline-block;
-    min-width: 8ch;
-    color: var(--color-ink);
-    font-family: var(--font-jetbrains), ui-monospace, monospace;
-    font-size: 0.9375rem;
-
-    /* Com movimento reduzido o relógio não mostra os segundos. */
-    @media (prefers-reduced-motion: reduce) {
-      min-width: 5ch;
-    }
-  }
-  .site-clock-age {
-    min-width: 12ch;
-
-    @media (prefers-reduced-motion: reduce) {
-      min-width: 9ch;
-    }
-  }
-  .timeline {
-    --knot: 0.6875rem;
-
-    & > li {
-      padding: 0 0 1rem 2rem;
-
-      &:last-child {
-        padding-bottom: 0;
-      }
-      @media (min-width: 64rem) {
-        padding: 0 0 2.25rem 2.5rem;
-      }
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .portrait {
-        view-timeline: --retrato block;
-      }
-      .portrait-color {
-        animation: fade-in linear both;
-        animation-timeline: --retrato;
-        animation-range: cover 22% cover 58%;
-
-        @media (min-width: 64rem) {
-          animation-timeline: --sobre;
-          animation-range: contain 0% contain 88%;
-        }
-      }
-    }
-  }
-
   /* ---------- 08 Contato ---------- */
 
   .contact {
-    padding-bottom: clamp(9.5rem, 20vw, 18rem);
-    overflow: clip;
-  }
-  /* No celular a mesma paisagem desce até o cume aparecer embaixo dos botões, e a seção corta o que sobra. */
-  .relief[data-arc="chega"] {
-    --fade-top: 18%;
-    --solid-top: 29%;
-    --solid-bottom: 36%;
-    --fade-bottom: 48%;
-    inset: 51% 0 -51%;
-
-    /* Ali o cume espera apagado, no pôster como na cena. */
-    @media (width < 48rem) {
-      & img {
-        filter: grayscale(1);
-      }
-    }
-
-    @media (min-width: 48rem) {
-      --fade-top: 34%;
-      --solid-top: 46%;
-      --solid-bottom: 56%;
-      --fade-bottom: 69%;
-      inset: 30% 0 -30%;
-    }
-
-    @media (min-width: 64rem) {
-      --fade-top: 26%;
-      --solid-top: 62%;
-      --solid-bottom: 80%;
-      --fade-bottom: 97%;
-      inset: 0;
-    }
-  }
-  /* Cada frase sobe de trás da própria linha. */
-  .rising-line {
-    display: block;
-
-    & > span {
-      display: block;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .rising-line:is([data-reveal="espera"], [data-reveal="visivel"]) {
-      overflow: clip;
-      opacity: 1;
-      transform: none;
-      transition-property: none;
-    }
-    .rising-line[data-reveal="espera"] > span {
-      transform: translateY(101%);
-    }
-    .rising-line[data-reveal="visivel"] > span {
-      transition: transform var(--t-sign) var(--ease-out);
-      transition-delay: inherit;
-    }
+    padding-bottom: clamp(5rem, 12vw, 11rem);
   }
 }

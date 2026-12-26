@@ -1,4 +1,4 @@
-import { awsLabs as ptLabs, certifications as pt } from "../certifications.ts";
+import { awsFailover, awsLabs as ptLabs, certifications as pt } from "../certifications.ts";
 import type { Shape } from "../dictionary";
 import type { Certification } from "../schema";
 
@@ -43,6 +43,34 @@ export const certifications: readonly Certification[] = [
 export const aws = {
   intro: "The theory each exam asked for, and where it has already met practice.",
   studied: "What the exam covered",
+  failover: {
+    title: "One VPC across two zones",
+    note: "Study simulation of what the exam calls fault tolerance. It is not a production environment.",
+    zones: ["Zone A", "Zone B"],
+    drop: "Take down {zone}",
+    restore: "Restore both",
+    traffic: "{share} of the traffic",
+    off: "down",
+    parts: {
+      internet: "Internet",
+      vpc: "VPC",
+      gateway: "Internet Gateway",
+      publicNet: "Public subnet",
+      privateNet: "Private subnet",
+      database: "Database",
+      standby: "Standby database",
+    },
+    steady: "Both zones share the traffic. Take one down and watch what the other does.",
+    events: [
+      "{down} went down.",
+      "Health checks fail, and the load balancer stops sending traffic there.",
+      "The standby database takes over in {up}, at the same address.",
+      "Auto Scaling replaces the machines in {up}.",
+      "Service up, on a single zone.",
+    ],
+    noticeDown: "aws, simulation: {zone} is down",
+    noticeUp: "aws, simulation: service up",
+  } satisfies Shape<typeof awsFailover> as Shape<typeof awsFailover>,
   labsNote: "Exercises from FIAP’s DevOps track, in a study account.",
   labs: [
     {

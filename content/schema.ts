@@ -42,7 +42,8 @@ export interface Profile {
   intro: readonly [string, string];
   /** Para buscador e cartão de compartilhamento. */
   description: string;
-  portrait: Picture;
+  /** `depth` é o mapa de profundidade da foto: claro é perto, escuro é longe. Sem ele a foto só não ganha volume. */
+  portrait: Picture & { depth?: PublicAsset };
   /** Imagem do cartão de compartilhamento. Quem a gera é `npm run poster`, a partir da abertura do site. */
   card: Picture;
   about: string;
@@ -141,6 +142,8 @@ export interface StackItem {
   /** Nome estável, para ligar um item ao outro sem depender do texto. */
   id: string;
   name: string;
+  /** Como aparece em um rótulo do grafo. */
+  short: string;
   /** Um item pode estar nos dois: já roda em algo e segue em estudo. */
   levels: readonly [StackLevel, ...StackLevel[]];
   /** Para que uso hoje, ou o que estudo. Sem isto, o item não entra. */

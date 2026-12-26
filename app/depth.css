@@ -1,0 +1,291 @@
+/*
+ * Os planos da página. Do mais longe para o mais perto: o fundo vivo, o conteúdo, o que flutua, os pinos rente à câmera
+ * e, por cima de tudo, as janelas. Cada um tem a própria sombra e o próprio desfoque. Quem os move é `lib/depth.ts`, e
+ * sem ele, sem script ou com movimento reduzido, a página é a mesma, chapada e completa.
+ */
+:root {
+  /* Quanto mais perto da câmera, mais longe e mais difusa cai a sombra. Sempre preta: cor é luz, e luz é do fundo. */
+  --shade-content: 0 2px 5px rgb(0 0 0 / 0.3), 0 14px 30px -16px rgb(0 0 0 / 0.65);
+  --shade-over: 0 16px 36px rgb(0 0 0 / 0.5), 0 64px 140px -12px rgb(0 0 0 / 0.95);
+}
+
+@layer components {
+  /*
+   * Quem se move tem camada própria desde o começo, com a página parada. Criada quando a peça entra na tela, a camada
+   * obrigaria o navegador a desenhar tudo de novo no meio da rolagem; e, sem ela, a placa que se levanta seria redesenhada
+   * a cada tamanho por que passa.
+   */
+  [data-planes] [data-plane] {
+    will-change: translate;
+  }
+  [data-planes="mouse"] :is([data-depth], [data-rise], [data-lean]),
+  [data-planes="toque"] [data-tilt],
+  [data-planes] [data-slab] {
+    will-change: transform;
+  }
+
+  /* ---------- O que flutua ---------- */
+
+  .lifted {
+    position: relative;
+    isolation: isolate;
+  }
+  /* A sombra é outra peça, mais perto do fundo que a placa: as duas andam em passos diferentes, e é isso que as separa. */
+  .shade {
+    position: absolute;
+    z-index: -1;
+    inset: 1.75rem 0.75rem -1rem;
+    border-radius: 1rem;
+    background: rgb(0 0 0 / 0.6);
+    box-shadow: 0 0 3.25rem 1.25rem rgb(0 0 0 / 0.6);
+    pointer-events: none;
+  }
+  /* Quem não é retangular projeta uma sombra no chão, embaixo. */
+  .shade-floor {
+    position: absolute;
+    z-index: -1;
+    inset: auto 6% -13%;
+    height: 20%;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.45) 45%, transparent);
+    pointer-events: none;
+  }
+
+  /* ---------- Placa que inclina ---------- */
+
+  .tilt {
+    position: relative;
+    transform-style: preserve-3d;
+    /* Na vertical o dedo rola a página; na horizontal ele inclina a placa. */
+    touch-action: pan-y pinch-zoom;
+  }
+  .sheen {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: var(--radius-md);
+    opacity: 0;
+    transform: translateZ(1px);
+    pointer-events: none;
+
+    & i {
+      position: absolute;
+      inset: -50%;
+      background: radial-gradient(closest-side, rgb(241 245 243 / 0.15), rgb(241 245 243 / 0.05) 42%, transparent 72%);
+    }
+  }
+  .sheen-rim {
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+
+    & > i {
+      background: radial-gradient(closest-side, var(--color-ink), color-mix(in srgb, var(--accent) 70%, transparent) 30%, transparent 62%);
+    }
+  }
+  /* O que se destaca da placa quando ela é apontada. */
+  .lift {
+    transition: transform var(--t-reveal) var(--ease-out);
+
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      .tilt:hover & {
+        transform: translateZ(2.5rem);
+      }
+    }
+    [data-planes="toque"] & {
+      transform: translateZ(1rem);
+    }
+  }
+
+  /* ---------- A óptica das imagens ---------- */
+
+  [data-lens] {
+    position: relative;
+    /* Na vertical o dedo rola a página; na horizontal ele leva a lente. */
+    touch-action: pan-y pinch-zoom;
+
+    /* A cópia desenhada já está no lugar. */
+    &[data-through] > img {
+      opacity: 0;
+    }
+  }
+  .lens {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  /* Só guarda o filtro da onda. */
+  .wave-source {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+  /* O ponto em que a onda se prepara: da cor do fundo, no canto da tela. */
+  .wave-drop {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    height: 4px;
+    background: var(--color-obsidian-950);
+    pointer-events: none;
+  }
+
+  /* Onde `lib/warm.ts` põe as cópias que preparam a placa de vídeo: do tamanho de uma unha, e quase transparentes. */
+  .warm {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100vw;
+    contain: layout style;
+    opacity: 0.01;
+    transform: scale(0.05);
+    transform-origin: 0 100%;
+    will-change: transform;
+    pointer-events: none;
+
+    @media print {
+      display: none;
+    }
+  }
+
+  /* ---------- O ponteiro ---------- */
+
+  .pointer-ring {
+    position: fixed;
+    z-index: 61;
+    top: -1.25rem;
+    left: -1.25rem;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+    transition: opacity var(--t-micro) var(--ease-out);
+
+    &[data-on] {
+      opacity: 1;
+    }
+    /* A lente já é o cursor: o anel sai do caminho dela. */
+    &[data-kind="lens"] {
+      opacity: 0;
+    }
+  }
+  .pointer-line,
+  .pointer-mark {
+    grid-area: 1 / 1;
+    transition:
+      transform var(--t-fit) var(--ease-out),
+      opacity var(--t-micro) var(--ease-out);
+  }
+  .pointer-line {
+    width: 100%;
+    height: 100%;
+    border: 1.5px solid color-mix(in srgb, var(--color-ink) 62%, transparent);
+    border-radius: 999px;
+    transform: scale(0.7);
+
+    [data-kind="link"] > & {
+      border-color: var(--color-phosphor);
+      transform: scale(1.25);
+    }
+    :is([data-kind="orbit"], [data-kind="drag"]) > & {
+      border-color: var(--color-ink);
+      background: color-mix(in srgb, var(--color-obsidian-950) 62%, transparent);
+      transform: scale(1.2);
+    }
+    [data-pressed] > & {
+      transform: scale(0.85);
+    }
+  }
+  .pointer-mark {
+    opacity: 0;
+    transform: scale(0.5) rotate(-60deg);
+
+    [data-kind="orbit"] > &[data-mark-of="orbit"],
+    [data-kind="drag"] > &[data-mark-of="drag"] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* ---------- Primeiro plano ---------- */
+
+  .foreground {
+    /* A margem fora da coluna da página, nos dois lados: a mesma conta de `shell`. */
+    --margin: calc(max((100vw - 88rem) / 2, 0px) + clamp(1.25rem, 3.6vw, 3.5rem));
+    position: fixed;
+    z-index: 14;
+    inset: 0;
+    contain: strict;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-sign) var(--ease-out) var(--t-reveal);
+
+    [data-planes] & {
+      opacity: 1;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      display: none;
+    }
+    @media print {
+      display: none;
+    }
+    /* Na tela pequena a margem é um dedo de largura: não há onde pôr um plano a mais. */
+    @media (width < 64rem) {
+      display: none;
+    }
+  }
+  /* Um pino fora de foco: o corpo escuro, o topo claro, e o desfoque já dentro do desenho, que se faz uma vez só. */
+  .foreground-pin {
+    /* Por maior que seja, ele cabe na margem. */
+    --wide: min(var(--size), var(--margin) * 2.2);
+    position: absolute;
+    top: 0;
+    left: calc(var(--wide) * var(--at));
+    width: var(--wide);
+    height: calc(var(--wide) * 1.3);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130'%3E%3Cfilter id='f' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cg filter='url(%23f)' opacity='.88'%3E%3Cpath fill='%23060807' d='M24 24h52v82H24z'/%3E%3Cpath fill='%23F1F5F3' fill-opacity='.15' d='M24 24h52v82H24z'/%3E%3Cpath fill='%23F1F5F3' fill-opacity='.46' d='M24 24h52v26H24z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    will-change: transform;
+
+    &[data-side="right"] {
+      right: calc(var(--wide) * var(--at));
+      left: auto;
+    }
+    &[data-lit] {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130'%3E%3Cfilter id='f' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cg filter='url(%23f)' opacity='.7'%3E%3Cpath fill='%23060807' d='M24 24h52v82H24z'/%3E%3Cpath fill='%2300E599' fill-opacity='.26' d='M24 24h52v82H24z'/%3E%3Cpath fill='%2300E599' d='M24 24h52v28H24z'/%3E%3C/g%3E%3C/svg%3E");
+    }
+  }
+}
+
+/* Os botões são utilitários: o que muda neles aqui fica na mesma camada, senão perde para o próprio botão. */
+@layer utilities {
+  /* Quem segue o mouse a cada quadro não pode ter, por cima, a transição do clique. */
+  .cta[data-pulled],
+  .quiet-button[data-pulled] {
+    transition: none;
+  }
+  /* O sensor do aparelho, na linha do contador e na outra ponta: não ocupa altura nenhuma da página. */
+  .quiet-button.hero-sensor {
+    position: absolute;
+    top: calc(100svh - var(--status) - 3.875rem);
+    right: clamp(1.25rem, 3.6vw, 3.5rem);
+    justify-content: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    background: color-mix(in srgb, var(--color-obsidian-950) 72%, transparent);
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-phosphor);
+      color: var(--color-phosphor);
+    }
+  }
+}

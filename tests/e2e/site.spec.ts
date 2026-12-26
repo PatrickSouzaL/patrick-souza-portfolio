@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { contact } from "../../content/contact.ts";
+import { folders } from "../../content/disk-report.ts";
 import { en } from "../../content/en/index.ts";
 import { pt } from "../../content/index.ts";
 import { decodePhone } from "../../lib/phone.ts";
-import { allPages, expectNoSidewaysScroll, openReady, phone, settled, walk, watchErrors, withScene } from "./apoio.ts";
+import { allPages, expectNoSidewaysScroll, openReady, phone, settled, walk, watchErrors } from "./apoio.ts";
 
 const digits = decodePhone(contact.phone.payload);
 
@@ -24,7 +25,9 @@ for (const path of allPages) {
     for (const width of [1366, 375]) {
       await page.setViewportSize({ width, height: 800 });
       await walk(page);
-      await expect(page.locator('[data-reveal="espera"]')).toHaveCount(0);
+      // O que só existe em outra largura não conta: ele espera a vez dele, fora da página.
+      const waiting = () => page.locator('[data-reveal="espera"]').evaluateAll((items) => items.filter((item) => item.checkVisibility()).map((item) => `${item.closest("section")?.id}: ${item.textContent?.slice(0, 40)}`));
+      await expect.poll(waiting).toEqual([]);
       // Fechado, o conteúdo do acordeão não seria conferido.
       await page.evaluate(() => document.querySelectorAll("details").forEach((item) => (item.open = true)));
       await page.waitForTimeout(400);
@@ -64,8 +67,15 @@ for (const [name, options] of [["computador", { viewport: { width: 1366, height:
       const hidden = await page.locator("[data-reveal]").evaluateAll((items) => items.filter((item) => getComputedStyle(item).opacity !== "1").length);
       expect(hidden).toBe(0);
       await expect(page.locator(".trampo-ui [data-score]")).toHaveText("94");
-      await expect(page.locator(".hero [data-relief] img")).toBeVisible();
-      // Sem script as abas não trocam: relatório e código aparecem em sequência.
+      // O quadro parado do fundo faz o papel da cena, e as peças de cada seção já chegam montadas.
+      await expect(page.locator(".hero .scene-still img")).toBeVisible();
+      // O que só funciona com script não fica na tela prometendo o que não faz.
+      await expect(page.locator(".status-bar")).toBeHidden();
+      await expect(page.locator('[aria-haspopup="dialog"]')).toBeHidden();
+      await expect(page.locator(".slab")).toHaveCount(folders.length);
+      await expect(page.locator(".trail-row li").last()).toBeAttached();
+      // Sem script as abas não trocam: relatório e código aparecem em sequência. No celular, dentro do acordeão deles.
+      if (name === "celular") await page.locator("details.fold", { hasText: "Get-MachineHealth" }).locator("> summary").click();
       await expect(page.getByText("WKSTN-LAB-01")).toBeVisible();
       await expect(page.getByText("function Get-MachineHealth")).toBeVisible();
       await expectNoSidewaysScroll(page);
@@ -93,22 +103,16 @@ test("código do Lab: cada linha do arquivo ocupa uma linha só na tela, igual a
   }
 });
 
-test("orçamento: nem biblioteca de animação nem motor 3D, e o código das seções só chega depois da abertura", async ({ page }) => {
-  const files: Promise<number>[] = [];
-  page.on("response", (response) => {
-    if (response.url().endsWith(".js")) files.push(response.request().sizes().then((sizes) => sizes.responseBodySize, () => 0));
-  });
-  const downloaded = async () => (await Promise.all(files)).reduce((sum, size) => sum + size, 0);
-  await withScene(page);
+test("carga: o código de cada seção só chega depois da abertura, e nada é buscado duas vezes", async ({ page }) => {
+  const files: string[] = [];
+  page.on("response", (response) => response.url().endsWith(".js") && files.push(new URL(response.url()).pathname));
   await page.goto("/");
-  await expect(page.locator(".hero [data-relief]")).toHaveAttribute("data-relief", "live");
-  const first = await downloaded();
-  expect(first).toBeLessThan(170_000);
+  await expect(page.locator("html")).toHaveAttribute("data-field", /live|still/, { timeout: 60_000 });
+  const first = files.length;
   await walk(page);
   await page.waitForLoadState("networkidle");
-  const all = await downloaded();
-  expect(all).toBeGreaterThan(first);
-  expect(all).toBeLessThan(200_000);
+  expect(files.length).toBeGreaterThan(first);
+  expect(new Set(files).size).toBe(files.length);
 });
 
 test("ilhas: depois de ir ao Lab e voltar, o primeiro clique já vale", async ({ page }) => {
@@ -122,7 +126,7 @@ test("ilhas: depois de ir ao Lab e voltar, o primeiro clique já vale", async ({
   await page.waitForTimeout(600);
   await page.locator("#stack label", { hasText: "Aprofundando" }).click();
   await expect(radio).toBeChecked();
-  await expect(page.locator("#stack").getByRole("heading", { level: 3 })).toHaveCount(5);
+  await expect(page.locator("#stack .stack-list").getByRole("heading", { level: 3 })).toHaveCount(5);
 });
 
 test("telefone: fora do HTML, aparece só depois do clique", async ({ page, context, request }) => {

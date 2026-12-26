@@ -17,31 +17,29 @@ export function ProfileCard({ t }: { t: Dictionary }) {
         ))}
       </div>
 
-      <ul className="mt-3 lg:mt-4">
-        <li className="border-t border-ink/12">
-          <Link href="#aws" className="flex min-h-12 items-center gap-4 lg:min-h-13">
+      <ul className="mt-3 max-lg:grid max-lg:grid-cols-[auto_1fr_auto] max-lg:gap-x-4 max-lg:border-t max-lg:border-ink/12 max-[23rem]:gap-x-3 max-[22rem]:grid-cols-1 max-[22rem]:pt-1.5 lg:mt-4">
+        <li className="border-ink/12 lg:border-t">
+          <Link href="#aws" className={fact}>
             <Figure>{verified}×</Figure>
-            <span className="text-link font-semibold">{text.certified}</span>
+            <span className="text-link leading-snug font-semibold">{text.certified}</span>
           </Link>
         </li>
-        <li className="border-t border-ink/12">
-          <Link href="#projetos" className="flex min-h-12 items-center gap-4 lg:min-h-13">
+        <li className="border-ink/12 lg:border-t">
+          <Link href="#projetos" className={fact}>
             <Figure>{t.cases.length}</Figure>
-            <span className="text-link font-semibold">{text.projects}</span>
+            <span className="text-link leading-snug font-semibold">{text.projects}</span>
           </Link>
         </li>
-        <li className="border-t border-ink/12 pt-2.5 lg:pt-3.5">
-          <span className="flex items-baseline gap-4">
+        <li className="border-ink/12 max-lg:contents lg:border-t lg:pt-3.5">
+          <span className="flex max-lg:flex-col max-lg:gap-1.5 max-lg:py-3 max-[22rem]:min-h-11 max-[22rem]:flex-row max-[22rem]:items-center max-[22rem]:gap-3 max-[22rem]:py-1 lg:items-baseline lg:gap-4">
             <Figure>{formatCount(totalTests, t.locale)}</Figure>
             <span className="leading-snug">
-              <span className="font-semibold">{text.tests}</span>
-              <span className="block text-base text-mute">
-                <span className="md:hidden">{pins.phone}</span>
-                <span className="max-md:hidden">{pins.wide}</span>
-              </span>
+              <span className="font-semibold max-lg:max-w-[8rem] max-lg:block">{text.tests}</span>
+              <span className="block text-base text-mute max-lg:hidden">{pins.wide}</span>
             </span>
           </span>
-          <span className="flex flex-wrap items-center gap-x-2 text-base text-mute sm:gap-x-4">
+          <span className="flex flex-wrap items-center gap-x-2 text-base text-mute max-lg:col-span-full max-lg:border-t max-lg:border-ink/12 sm:gap-x-4">
+            <span className="lg:hidden">{pins.phone}</span>
             {text.sources}
             {[ciRuns.trampo, ciRuns.lancaqi].map((run) => (
               <a key={run.name} href={run.url} className="text-link tap">
@@ -59,6 +57,10 @@ export function ProfileCard({ t }: { t: Dictionary }) {
   );
 }
 
+/** No celular os três números ficam lado a lado, cada um em cima do que ele conta. No menor deles, um por linha, como no computador. */
+const fact =
+  "flex max-lg:h-full max-lg:flex-col max-lg:gap-1.5 max-lg:py-3 max-[22rem]:min-h-11 max-[22rem]:flex-row max-[22rem]:items-center max-[22rem]:gap-3 max-[22rem]:py-1 lg:min-h-13 lg:items-center lg:gap-4";
+
 function Figure({ children }: { children: React.ReactNode }) {
-  return <span className="w-[5.75rem] shrink-0 font-mono text-[1.5rem] leading-none font-bold tracking-tight tabular-nums">{children}</span>;
+  return <span className="shrink-0 font-mono text-[1.5rem] leading-none font-bold tracking-tight tabular-nums max-[22rem]:w-[5.25rem] lg:w-[5.75rem]">{children}</span>;
 }

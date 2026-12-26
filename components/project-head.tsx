@@ -1,26 +1,43 @@
 import type { ReactNode } from "react";
 import type { Dictionary, Project } from "@/content/dictionary";
 import { Eyebrow } from "./eyebrow";
+import { Fold } from "./fold";
 import { ProjectLinks } from "./project-links";
 
-/** Todo projeto se apresenta igual: o que é, em que estado está e por onde entrar. O que muda é a coluna ao lado. */
-export function ProjectHead({ t, item, children }: { t: Dictionary; item: Project; children?: ReactNode }) {
+interface ProjectHeadProps {
+  t: Dictionary;
+  item: Project;
+  /** O que o acordeão do celular diz que tem dentro. */
+  inside: string;
+  children?: ReactNode;
+}
+
+/**
+ * A capa de um projeto: o que é, em que estado está e por onde entrar, com o fundo vivo ao lado. No celular ficam o nome
+ * e o resumo, e o resto espera em um acordeão, para a peça interativa chegar logo.
+ */
+export function ProjectHead({ t, item, inside, children }: ProjectHeadProps) {
   return (
-    <>
+    <div className="cover">
       <Eyebrow t={t} id={item.slug} />
-      <div className="grid-12 mt-5 gap-y-5 lg:mt-6 lg:gap-y-8">
-        <div data-reveal="" className="col-span-12 lg:col-span-7">
-          <h2 id={`${item.slug}-titulo`} className="display-2">
-            {item.name}
-          </h2>
-          <p className="lead mt-3 max-w-[44rem] lg:mt-4">{item.definition}</p>
-          <p className="status mt-3 max-w-[44rem] lg:mt-4">{item.status}</p>
-          <div className="mt-5 lg:mt-8">
+      <div data-plane="9" data-quiet="" className="mt-4 lg:mt-7 lg:w-fit">
+        <h2 id={`${item.slug}-titulo`} data-title="" className="cover-title">
+          {item.name}
+        </h2>
+        <p data-reveal="" className="lead mt-2 text-balance lg:hidden">
+          {item.tagline}
+        </p>
+      </div>
+      <Fold bare title={inside} className="mt-3 lg:mt-5">
+        <div data-reveal="" data-plane="4" data-quiet="" className="max-w-[42rem] pb-2">
+          <p className="lead max-lg:text-[1.0625rem]">{item.definition}</p>
+          <p className="status mt-3 lg:mt-4">{item.status}</p>
+          <div className="mt-4 lg:mt-7">
             <ProjectLinks t={t} item={item} />
           </div>
         </div>
         {children}
-      </div>
-    </>
+      </Fold>
+    </div>
   );
 }
